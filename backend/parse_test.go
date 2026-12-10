@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -67,5 +68,23 @@ func TestParsePrintTrimsNewline(t *testing.T) {
 	}
 	if got := print("no newline"); !strings.Contains(got, "no newline") {
 		t.Errorf(`"no newline" became %q, want its last character kept`, got)
+	}
+}
+
+// Names line up whatever the slot's digits, and IPs after the longest name.
+func TestPlayerLineColumns(t *testing.T) {
+	lines := []string{
+		playerLine("CONNECT:", 0, fmt.Sprintf("%-*q", quotedNameWidth, "z0diac"), "5.27.33.118"),
+		playerLine("CONNECT:", 10, fmt.Sprintf("%-*q", quotedNameWidth, "m"), "176.192.172.119"),
+		playerLine("DISCONNECT:", 255, fmt.Sprintf("%-*q", quotedNameWidth, "fifteen_chars__"), "192.0.2.1"),
+	}
+	for _, l := range lines {
+		name, ip := strings.Index(l, `"`), strings.LastIndex(l, " ")+1
+		if name != 26 || ip != name+18 {
+			t.Errorf("name at %d, IP at %d, want 26 and 44: %q", name, ip, l)
+		}
+	}
+	if got := lines[1]; got != `CONNECT:            [10]  "m"               176.192.172.119` {
+		t.Errorf("line = %q", got)
 	}
 }

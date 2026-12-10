@@ -281,9 +281,9 @@ func ParseConnect(fe *frontend.Frontend) {
 			p.Hostname = ptr[0] // just take the first address
 		}
 
-		line := func(name string) string { return fmt.Sprintf("%-20s[%d] %s %s", "CONNECT:", p.ClientID, name, p.IP) }
-		fe.Log.Printf("%s", line(fmt.Sprintf("%-20q", p.Name)))
-		fe.ConsoleBroadcast(line(playerLink(fe, p, `"`+q2Text(p.Name, ColorDefault)+`"`, 20)))
+		line := func(name string) string { return playerLine("CONNECT:", p.ClientID, name, p.IP) }
+		fe.Log.Printf("%s", line(fmt.Sprintf("%-*q", quotedNameWidth, p.Name)))
+		fe.ConsoleBroadcast(line(playerLink(fe, p, `"`+q2Text(p.Name, ColorDefault)+`"`, quotedNameWidth)))
 
 		// add a slight delay when processing rules
 		time.Sleep(1 * time.Second)
@@ -302,6 +302,17 @@ func ParseConnect(fe *frontend.Frontend) {
 			ApplyMatchedRules(p, rules)
 		}
 	}()
+}
+
+// quotedNameWidth fits the longest name Quake 2 allows (15 characters) in
+// quotes, so what follows a quoted name lines up.
+const quotedNameWidth = 15 + 2
+
+// playerLine is a CONNECT or DISCONNECT line: the event, the client slot,
+// name (already quoted and padded to quotedNameWidth) and IP, in columns. The
+// slot is padded for up to three digits so the names line up too.
+func playerLine(event string, client int, name, ip string) string {
+	return fmt.Sprintf("%-20s%-6s%s %s", event, "["+strconv.Itoa(client)+"]", name, ip)
 }
 
 // ProxyCheckName is the name q2admin's proxy/bot detection briefly gives a
@@ -330,11 +341,9 @@ func ParseDisconnect(fe *frontend.Frontend) {
 		return
 	}
 
-	line := func(name string) string {
-		return fmt.Sprintf("%-20s[%d] %s %s", "DISCONNECT:", pl.ClientID, name, pl.IP)
-	}
-	fe.Log.Printf("%s", line(fmt.Sprintf("%-20q", pl.Name)))
-	fe.ConsoleBroadcast(line(playerLink(fe, pl, `"`+q2Text(pl.Name, ColorDefault)+`"`, 20)))
+	line := func(name string) string { return playerLine("DISCONNECT:", pl.ClientID, name, pl.IP) }
+	fe.Log.Printf("%s", line(fmt.Sprintf("%-*q", quotedNameWidth, pl.Name)))
+	fe.ConsoleBroadcast(line(playerLink(fe, pl, `"`+q2Text(pl.Name, ColorDefault)+`"`, quotedNameWidth)))
 	fe.RemovePlayer(clientnum)
 }
 
