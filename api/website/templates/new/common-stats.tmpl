@@ -1,5 +1,5 @@
-{{/* Activity widgets for a *Stats: shared by the dashboard (all servers) and
-     the server page (one server). Charts are drawn by static/js/stats.js. */}}
+{{/* Activity widgets for a *Stats: shared by the servers page (all servers)
+     and the server page (one server). Charts are drawn by static/js/stats.js. */}}
 {{define "stats"}}
 {{with .}}
 {{$st := .}}
@@ -89,28 +89,6 @@
 </div>
 {{end}}
 
-<div class="q2a-panel">
-	<div class="q2a-panel-head">Recent players</div>
-	{{if .Recent}}
-	<div class="table-responsive">
-		<table class="table table-hover align-middle">
-			<thead><tr><th>Name</th><th class="d-none d-md-table-cell">Server</th><th class="d-none d-sm-table-cell">Joined</th><th class="text-end">Played</th><th class="text-end d-none d-sm-table-cell">Frags</th><th class="text-end">K:D</th></tr></thead>
-			<tbody>
-			{{range .Recent}}
-				<tr>
-					<td><a href="/recent-players/{{pathesc .Name}}" class="text-decoration-none">{{.Name}}</a>{{if .Online}} <span class="badge text-bg-success">playing</span>{{end}}</td>
-					<td class="d-none d-md-table-cell">{{.Server}}</td>
-					<td class="d-none d-sm-table-cell text-body-secondary text-nowrap">{{ago .Start}}</td>
-					<td class="text-end text-nowrap">{{duration .Duration}}</td>
-					<td class="text-end d-none d-sm-table-cell">{{.Frags}} / {{.Deaths}}</td>
-					<td class="text-end">{{printf "%.2f" .KDR}}</td>
-				</tr>
-			{{end}}
-			</tbody>
-		</table>
-	</div>
-	{{else}}<div class="q2a-empty">Nobody has played in this span.</div>{{end}}
-</div>
 <script type="application/json" id="q2a-stats-data">{{.}}</script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="/static/js/stats.js" defer></script>
@@ -149,6 +127,33 @@
 		</details>
 		{{else}}<div class="q2a-empty">No {{.Unit}} in this span.</div>{{end}}
 	</div>
+</div>
+{{end}}
+
+{{/* The latest visits in a *Stats, one row per player. Takes recentArgs:
+     across the user's servers, or on one server (no server column). */}}
+{{define "recent-players"}}
+<div class="q2a-panel">
+	<div class="q2a-panel-head">Recent players</div>
+	{{if .Stats.Recent}}
+	<div class="table-responsive">
+		<table class="table table-hover align-middle">
+			<thead><tr><th>Name</th>{{if not .OneServer}}<th class="d-none d-md-table-cell">Server</th>{{end}}<th class="d-none d-sm-table-cell">Joined</th><th class="text-end">Played</th><th class="text-end d-none d-sm-table-cell">Frags</th><th class="text-end">K:D</th></tr></thead>
+			<tbody>
+			{{range .Stats.Recent}}
+				<tr>
+					<td><a href="/recent-players/{{pathesc .Name}}" class="text-decoration-none">{{.Name}}</a>{{if .Online}} <span class="badge text-bg-success">playing</span>{{end}}</td>
+					{{if not $.OneServer}}<td class="d-none d-md-table-cell">{{.Server}}</td>{{end}}
+					<td class="d-none d-sm-table-cell text-body-secondary text-nowrap">{{ago .Start}}</td>
+					<td class="text-end text-nowrap">{{duration .Duration}}</td>
+					<td class="text-end d-none d-sm-table-cell">{{.Frags}} / {{.Deaths}}</td>
+					<td class="text-end">{{printf "%.2f" .KDR}}</td>
+				</tr>
+			{{end}}
+			</tbody>
+		</table>
+	</div>
+	{{else}}<div class="q2a-empty">Nobody has played in the last {{.Stats.Span}}.</div>{{end}}
 </div>
 {{end}}
 

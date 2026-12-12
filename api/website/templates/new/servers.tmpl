@@ -79,6 +79,7 @@
 
 <section class="mt-4" id="stats" aria-label="Activity across all servers">
 	{{template "stats" .Stats}}
+	{{with .Stats}}{{template "recent-players" (recentArgs . false)}}{{end}}
 </section>
 
 {{if $sum.Online}}

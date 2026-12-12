@@ -244,3 +244,25 @@ func TestStatsShowDataAverages(t *testing.T) {
 		t.Error("show data table should list 1.5 and - for the two buckets")
 	}
 }
+
+// The server page lists its recent players on the Players tab, without the
+// server column the servers page needs.
+func TestServerRecentPlayers(t *testing.T) {
+	data := samplePage()
+	data.Stats.Recent = []Session{{Name: "a/b c", Server: "pf-tdm", Online: true}}
+	out := renderPage(t, "server-view.tmpl", "server-view", data)
+	players := out[strings.Index(out, `id="players"`):strings.Index(out, `id="rules"`)]
+	if !strings.Contains(players, "Recent players") || !strings.Contains(players, `<a href="/recent-players/a%2Fb%20c"`) || strings.Contains(players, "<th class=\"d-none d-md-table-cell\">Server</th>") {
+		t.Error("the Players tab should list recent players, linked, without a server column")
+	}
+	if stats := out[strings.Index(out, `id="stats"`):]; strings.Contains(stats, "Recent players") {
+		t.Error("recent players should only be on the Players tab")
+	}
+	if out := renderPage(t, "servers.tmpl", "my-servers", data); !strings.Contains(out, "<th class=\"d-none d-md-table-cell\">Server</th>") {
+		t.Error("the servers page should show each recent player's server")
+	}
+	data.Stats.Recent = nil
+	if out := renderPage(t, "server-view.tmpl", "server-view", data); !strings.Contains(out, "Nobody has played in the last 24h.") {
+		t.Error("the server page should say when nobody has played")
+	}
+}

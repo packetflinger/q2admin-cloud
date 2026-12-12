@@ -71,6 +71,12 @@ var (
 				OnePlayer bool // show the server, not the player
 			}{events, onePlayer}
 		},
+		"recentArgs": func(st *Stats, oneServer bool) any {
+			return struct {
+				Stats     *Stats
+				OneServer bool // leave out the server column
+			}{st, oneServer}
+		},
 		"signals":     signalList,
 		"displayName": DisplayName,
 		"inGroup":     func(g *ServerGroup, fe *frontend.Frontend) bool { return slices.Contains(g.Members, fe) },
