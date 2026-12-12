@@ -107,7 +107,7 @@ func TestStats(t *testing.T) {
 	}
 }
 
-// The dashboard shows each player once, at the latest server they joined,
+// The servers page shows each player once, at the latest server they joined,
 // with a player still connected counting as their latest.
 func TestStatsRecentPerPlayer(t *testing.T) {
 	up, down, _ := statsTestSetup(t)
@@ -206,7 +206,7 @@ func TestRecentPlayerPage(t *testing.T) {
 func TestRecentPlayersLinked(t *testing.T) {
 	data := samplePage()
 	data.Stats.Recent = []Session{{Name: "a/b c", Server: "pf-tdm"}}
-	out := renderPage(t, "dashboard.tmpl", "dashboard", data)
+	out := renderPage(t, "servers.tmpl", "my-servers", data)
 	if !strings.Contains(out, `<a href="/recent-players/a%2Fb%20c"`) {
 		t.Error("recent player isn't linked to their page")
 	}
@@ -227,16 +227,16 @@ func TestPieFoldsIntoOther(t *testing.T) {
 }
 
 func TestStatsDataEmbedded(t *testing.T) {
-	out := renderPage(t, "dashboard.tmpl", "dashboard", samplePage())
+	out := renderPage(t, "servers.tmpl", "my-servers", samplePage())
 	if !strings.Contains(out, `"Players":[null,1.5]`) || !strings.Contains(out, "1h 01m") {
-		t.Error("dashboard is missing the stats data or formatted durations")
+		t.Error("servers page is missing the stats data or formatted durations")
 	}
 }
 
 // The averages are pointers (nil for no samples), so they need formatting
 // rather than printing the pointer.
 func TestStatsShowDataAverages(t *testing.T) {
-	out := renderPage(t, "dashboard.tmpl", "dashboard", samplePage())
+	out := renderPage(t, "servers.tmpl", "my-servers", samplePage())
 	if strings.Contains(out, "%!") {
 		t.Error("show data table has a formatting error")
 	}

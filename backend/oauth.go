@@ -266,7 +266,7 @@ func ProcessDiscordLogin(w http.ResponseWriter, r *http.Request) {
 			Path:     "/",
 		}
 		http.SetCookie(w, &cookie)
-		http.Redirect(w, r, Routes.Dashboard, http.StatusFound) // 302
+		http.Redirect(w, r, Routes.Servers, http.StatusFound) // 302
 	}
 }
 
@@ -312,7 +312,7 @@ func MockLogin(w http.ResponseWriter, r *http.Request, email string) {
 		Path:     "/",
 	}
 	http.SetCookie(w, &cookie)
-	http.Redirect(w, r, Routes.Dashboard, http.StatusFound)
+	http.Redirect(w, r, Routes.Servers, http.StatusFound)
 }
 
 // TODO: hard code less of this
@@ -420,5 +420,5 @@ func ProcessGoogleLogin(w http.ResponseWriter, r *http.Request) {
 		Path:     "/",
 	}
 	http.SetCookie(w, &cookie)
-	http.Redirect(w, r, Routes.Dashboard, http.StatusFound)
+	http.Redirect(w, r, Routes.Servers, http.StatusFound)
 }

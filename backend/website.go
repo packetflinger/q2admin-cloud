@@ -22,7 +22,6 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/gorilla/websocket"
-	"github.com/packetflinger/q2admind/api"
 	"github.com/packetflinger/q2admind/frontend"
 	"github.com/packetflinger/q2admind/util"
 
@@ -107,9 +106,8 @@ type PageResponse struct {
 	FrontendCount int
 	Frontend      *frontend.Frontend
 	NavHighlight  struct {
-		Dashboard string
-		Servers   string
-		Groups    string
+		Servers string
+		Groups  string
 	}
 	AuthProviders []AuthProvider
 	SearchResults []frontend.SearchResult
@@ -146,12 +144,6 @@ type WebUser struct {
 	Email       string
 	ServerCount int
 	Admin       bool
-}
-
-type DashboardPage struct {
-	WebUser      *api.User
-	MyServers    []frontend.Frontend
-	OtherServers []frontend.Frontend
 }
 
 type ServerPage struct {
@@ -263,7 +255,7 @@ var notices = map[string]*Notice{
 	"rulesaved":    {"success", "Rule saved."},
 	"namesaved":    {"success", "Name saved."},
 	"ruledeleted":  {"success", "Rule deleted."},
-	"delegated":    {"success", "Access granted. The server now shows up in their dashboard."},
+	"delegated":    {"success", "Access granted. The server now shows up in their server list."},
 	"undelegated":  {"success", "Access removed."},
 	"nouser":       {"danger", "Nobody is registered with that email address. They need to sign in once first."},
 	"selfdelegate": {"warning", "You already own this server."},

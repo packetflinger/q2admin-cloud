@@ -84,7 +84,7 @@ func LoadWebsiteRoutes() *mux.Router {
 	Routes.ConnectedServers = "/api/GetConnectedServers"
 	Routes.AuthDiscord = "/auth/discord"
 	Routes.AuthGoogle = "/auth/google"
-	Routes.Dashboard = "/dashboard"
+	Routes.Dashboard = "/dashboard" // redirects to Servers
 	Routes.Servers = "/my-servers"
 	Routes.RecentPlayer = "/recent-players/{name:.+}" // names can have slashes
 	Routes.PlayerSearchView = "/player/{lookup}"
@@ -114,7 +114,7 @@ func LoadWebsiteRoutes() *mux.Router {
 	r.HandleFunc(Routes.AuthLogout, WebSignout)
 	r.HandleFunc(Routes.AuthDiscord, ProcessDiscordLogin)
 	r.HandleFunc(Routes.AuthGoogle, ProcessGoogleLogin)
-	r.HandleFunc(Routes.Dashboard, WebsiteHandlerDashboard)
+	r.HandleFunc(Routes.Dashboard, DashboardRedirect)
 	r.HandleFunc(Routes.RecentPlayer, RecentPlayerHandler)
 	r.HandleFunc(Routes.ServerRemove, WebDelServer).Methods("POST")
 	r.HandleFunc(Routes.ServerView, WebsiteHandlerServerView)

@@ -119,7 +119,6 @@ func samplePage() PageResponse {
 
 func TestPagesRender(t *testing.T) {
 	pages := map[string]string{ // file -> template name
-		"dashboard.tmpl":      "dashboard",
 		"servers.tmpl":        "my-servers",
 		"server-add.tmpl":     "server-add",
 		"server-view.tmpl":    "server-view",

@@ -1,4 +1,4 @@
-// The website dashboard and server list.
+// The website server list.
 
 package backend
 
@@ -15,47 +15,53 @@ import (
 	pb "github.com/packetflinger/q2admind/proto"
 )
 
-// Dashboard handler
-//
-// This is the main landing page after authenticating
-func WebsiteHandlerDashboard(w http.ResponseWriter, r *http.Request) {
+// ServersHandler is the /my-servers page, the main landing page after
+// signing in: the user's servers and their activity.
+func ServersHandler(w http.ResponseWriter, r *http.Request) {
 	u, err := GetSessionUser(r)
 	if err != nil {
-		http.Redirect(w, r, Routes.AuthLogin, http.StatusFound) // 302
+		RedirectToSignon(w, r)
 		return
 	}
 
-	page, err := dashboardPage(u, r.URL.Query().Get("span"))
+	page, err := serversPage(u, r.URL.Query().Get("span"))
 	if err != nil {
 		log.Println(err)
 		fmt.Fprintln(w, "error 500")
 		return
 	}
 
-	tmpl, e := parsePage("dashboard.tmpl")
+	tmpl, e := parsePage("servers.tmpl")
 
 	if e != nil {
 		log.Println(e)
 	} else {
-		err = executeLocked(w, tmpl, "dashboard", page, page.Frontends...)
+		err = executeLocked(w, tmpl, "my-servers", page, page.Frontends...)
 		if err != nil {
 			log.Println(err)
 		}
 	}
 }
 
-func dashboardPage(user *pb.User, span string) (PageResponse, error) {
+func serversPage(user *pb.User, span string) (PageResponse, error) {
 	var out PageResponse
 	if user == nil {
-		return out, fmt.Errorf("null user building dashboard page")
+		return out, fmt.Errorf("null user building servers page")
 	}
 	out.SessionUser = user
-	out.Head.Title = "Dashboard | CloudAdmin"
+	out.Head.Title = "Servers | CloudAdmin"
 	out.Frontends = FrontendsByIdentity(user.GetEmail())
-	out.NavHighlight.Dashboard = "active"
+	out.NavHighlight.Servers = "active"
 	stats, err := loadStats(out.Frontends, span, true) // one row per player
 	out.Stats = stats
 	return out, err
+}
+
+// DashboardRedirect sends the old /dashboard, which /my-servers replaced, there.
+func DashboardRedirect(w http.ResponseWriter, r *http.Request) {
+	u := *r.URL
+	u.Path = Routes.Servers
+	http.Redirect(w, r, u.RequestURI(), http.StatusMovedPermanently)
 }
 
 func WebsiteAPIGetConnectedServers(w http.ResponseWriter, r *http.Request) {
@@ -79,38 +85,6 @@ func WebsiteAPIGetConnectedServers(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintf(w, "%s", string(j))
 }
 
-// Handler for the /my-servers page
-func ServersHandler(w http.ResponseWriter, r *http.Request) {
-	user, err := GetSessionUser(r)
-	if err != nil {
-		RedirectToSignon(w, r)
-		return
-	}
-
-	fes := FrontendsByIdentity(user.Email)
-
-	data := PageResponse{}
-	data.Head.Title = "My Servers | Q2Admin CloudAdmin"
-	data.Head.Keywords = ""
-	data.Title = "My Servers"
-	data.SessionUser = user
-	data.Frontends = fes
-	data.FrontendCount = len(fes)
-
-	data.NavHighlight.Servers = "active"
-
-	tmpl, e := parsePage("servers.tmpl")
-
-	if e != nil {
-		log.Println(e)
-	} else {
-		err = executeLocked(w, tmpl, "my-servers", data, fes...)
-		if err != nil {
-			log.Println(err)
-		}
-	}
-}
-
 // RecentPlayerLimits are the choices for how many visits /recent-players
 // shows, and the default.
 var (
@@ -127,7 +101,7 @@ type RecentPlayerPage struct {
 	Signals  []SignalEvent
 }
 
-// RecentPlayerHandler lists the visits of the player the dashboard's recent
+// RecentPlayerHandler lists the visits of the player the servers page's recent
 // players table links to, across all the user's servers.
 func RecentPlayerHandler(w http.ResponseWriter, r *http.Request) {
 	user, err := GetSessionUser(r)
@@ -155,7 +129,7 @@ func RecentPlayerHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	data := PageResponse{SessionUser: user, RecentPlayer: &RecentPlayerPage{Name: name, Sessions: sessions, Limit: limit, Limits: RecentPlayerLimits, Signals: signals}}
 	data.Head.Title = name + " | CloudAdmin"
-	data.NavHighlight.Dashboard = "active"
+	data.NavHighlight.Servers = "active"
 	tmpl, err := parsePage("recent-player.tmpl")
 	if err != nil {
 		log.Println(err)

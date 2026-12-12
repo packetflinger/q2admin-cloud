@@ -27,7 +27,7 @@ func WebsiteHandlerIndex(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	http.Redirect(w, r, Routes.Dashboard, http.StatusSeeOther) // 303
+	http.Redirect(w, r, Routes.Servers, http.StatusSeeOther) // 303
 }
 
 // Display signin page
