@@ -162,7 +162,7 @@
 {{if .Events}}
 <div class="table-responsive">
 	<table class="table table-sm table-hover align-middle mb-0" data-q2a-sortable>
-		<thead><tr><th data-q2a-sort="newest" data-q2a-sort-default aria-sort="descending">When</th>{{if .OnePlayer}}<th data-q2a-sort="text">Server</th>{{else}}<th data-q2a-sort="text">Player</th>{{end}}<th data-q2a-sort="text">Event</th><th data-q2a-sort="text">Signal</th><th class="text-end d-none d-md-table-cell" data-q2a-sort="number">Points</th><th class="text-end" data-q2a-sort="number">Score</th></tr></thead>
+		<thead><tr><th data-q2a-sort="newest" data-q2a-sort-tiebreak aria-sort="descending">When</th>{{if .OnePlayer}}<th data-q2a-sort="text">Server</th>{{else}}<th data-q2a-sort="text">Player</th>{{end}}<th data-q2a-sort="text">Event</th><th data-q2a-sort="text">Signal</th><th class="text-end d-none d-md-table-cell" data-q2a-sort="number">Points</th><th class="text-end" data-q2a-sort="number">Score</th></tr></thead>
 		<tbody>
 		{{range .Events}}
 			<tr>

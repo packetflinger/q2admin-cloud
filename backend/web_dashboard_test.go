@@ -84,12 +84,23 @@ func TestDashboardRedirectsToServers(t *testing.T) {
 	}
 }
 
-// The servers table starts in name order, and marks its columns for q2a.js
+// The servers table starts with the busiest servers, and marks its columns for q2a.js
 // to sort by.
 func TestServersTableSortable(t *testing.T) {
-	fes := sortByName([]*frontend.Frontend{{Name: "pf-tdm"}, {Name: "Alpha"}, {Name: "beta"}})
-	if got := []string{fes[0].Name, fes[1].Name, fes[2].Name}; got[0] != "Alpha" || got[1] != "beta" || got[2] != "pf-tdm" {
-		t.Errorf("sorted = %v, want Alpha, beta, pf-tdm", got)
+	up := func(name string, players int) *frontend.Frontend {
+		fe := &frontend.Frontend{Name: name, Connected: true, Trusted: true, Players: make([]frontend.Player, 8)}
+		for i := range players {
+			fe.Players[i].ConnectTime = 1
+		}
+		return fe
+	}
+	fes := sortServers([]*frontend.Frontend{{Name: "Alpha"}, up("empty", 0), up("tdm", 3), up("busy", 4), up("Duel", 3)})
+	var got []string
+	for _, fe := range fes {
+		got = append(got, fe.Name)
+	}
+	if strings.Join(got, ",") != "busy,Duel,tdm,empty,Alpha" {
+		t.Errorf("sorted = %v, want most players first, then name, offline last", got)
 	}
 
 	data := samplePage()
@@ -97,7 +108,8 @@ func TestServersTableSortable(t *testing.T) {
 	out := renderPage(t, "servers.tmpl", "my-servers", data)
 	for _, want := range []string{
 		`<table class="table table-hover align-middle" data-q2a-sortable>`,
-		`<th data-q2a-sort="text" data-q2a-sort-default aria-sort="ascending">Server</th>`,
+		`<th data-q2a-sort="text" data-q2a-sort-tiebreak>Server</th>`,
+		`<th class="text-end" data-q2a-sort="number" data-q2a-sort-start="reversed" aria-sort="descending">Players</th>`,
 		`<td data-q2a-value="down">`,
 		`<td class="q2a-mono" data-q2a-value="">`, // offline servers have no map, so sort last
 	} {

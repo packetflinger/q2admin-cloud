@@ -51,11 +51,14 @@ document.querySelectorAll("[data-q2a-copy]").forEach((button) => {
 // for headers marked data-q2a-sort="text", "number" or "newest" (a Unix time,
 // most recent first). The first click sorts A to Z, lowest or newest first,
 // and the next reverses it. A cell's data-q2a-value, if set, is what it sorts
-// by; empty values go last either way. Ties, and the first sort, use the
-// header marked data-q2a-sort-default, never reversed.
+// by; empty values go last either way. Ties go by the header marked
+// data-q2a-sort-tiebreak, never reversed. The table starts sorted by the
+// header marked data-q2a-sort-start (="reversed" to start the other way), or
+// else by the tiebreak.
 document.querySelectorAll("table[data-q2a-sortable]").forEach((table) => {
 	const headers = [...table.tHead.rows[0].cells];
-	const byDefault = headers.findIndex((th) => th.hasAttribute("data-q2a-sort-default"));
+	const tiebreak = headers.findIndex((th) => th.hasAttribute("data-q2a-sort-tiebreak"));
+	const start = headers.find((th) => th.hasAttribute("data-q2a-sort-start"));
 	const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
 	const value = (row, col) => {
 		const cell = row.cells[col];
@@ -73,7 +76,7 @@ document.querySelectorAll("table[data-q2a-sortable]").forEach((table) => {
 	let sorted = { col: -1, dir: 1 };
 	const sort = (col, dir) => {
 		const body = table.tBodies[0];
-		const rows = [...body.rows].sort((a, b) => compare(a, b, col, dir) || compare(a, b, byDefault, 1));
+		const rows = [...body.rows].sort((a, b) => compare(a, b, col, dir) || compare(a, b, tiebreak, 1));
 		body.append(...rows);
 		sorted = { col, dir };
 		headers.forEach((th, i) => {
@@ -100,5 +103,6 @@ document.querySelectorAll("table[data-q2a-sortable]").forEach((table) => {
 			sort(col, sorted.col === col ? -sorted.dir : 1);
 		});
 	});
-	sort(byDefault, 1);
+	if (start) sort(headers.indexOf(start), start.dataset.q2aSortStart === "reversed" ? -1 : 1);
+	else sort(tiebreak, 1);
 });

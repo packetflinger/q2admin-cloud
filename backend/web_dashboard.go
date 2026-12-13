@@ -3,6 +3,7 @@
 package backend
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"log"
@@ -52,23 +53,34 @@ func serversPage(user *pb.User, span string) (PageResponse, error) {
 	}
 	out.SessionUser = user
 	out.Head.Title = "Servers | CloudAdmin"
-	out.Frontends = sortByName(FrontendsByIdentity(user.GetEmail()))
+	out.Frontends = sortServers(FrontendsByIdentity(user.GetEmail()))
 	out.NavHighlight.Servers = "active"
 	stats, err := loadStats(out.Frontends, span, true) // one row per player
 	out.Stats = stats
 	return out, err
 }
 
-// sortByName sorts fes by name, ignoring case, the servers table's default
-// order (its script can then re-sort by other columns).
-func sortByName(fes []*frontend.Frontend) []*frontend.Frontend {
-	names := map[*frontend.Frontend]string{}
+// sortServers sorts fes the way the servers table starts: most players
+// first, offline servers last, and ties by name ignoring case (its script can
+// then re-sort by other columns).
+func sortServers(fes []*frontend.Frontend) []*frontend.Frontend {
+	type key struct {
+		players int // -1 if offline
+		name    string
+	}
+	keys := map[*frontend.Frontend]key{}
 	for _, fe := range fes {
 		fe.Mu.Lock()
-		names[fe] = strings.ToLower(fe.Name)
+		k := key{-1, strings.ToLower(fe.Name)}
+		if fe.Connected && fe.Trusted {
+			k.players = playersOnline(fe)
+		}
+		keys[fe] = k
 		fe.Mu.Unlock()
 	}
-	slices.SortStableFunc(fes, func(a, b *frontend.Frontend) int { return strings.Compare(names[a], names[b]) })
+	slices.SortStableFunc(fes, func(a, b *frontend.Frontend) int {
+		return cmp.Or(cmp.Compare(keys[b].players, keys[a].players), strings.Compare(keys[a].name, keys[b].name))
+	})
 	return fes
 }
 
