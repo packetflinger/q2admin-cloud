@@ -221,12 +221,9 @@ func ParsePrint(fe *frontend.Frontend) {
 		// change the map
 		fmt.Println(stripped)
 		if stripped == "Timelimit hit." || stripped == "Fraglimit hit." {
-			fmt.Println("CHANGE MAP SOON")
 			if fe.Maplist != nil {
-				fmt.Println("MAPLIST ISNT NIL")
 				go func() {
 					next := fe.Maplist.Next()
-					fmt.Printf("changing map to %q in a few seconds\n", next.GetName())
 					time.Sleep(time.Second * 5)
 					ConsoleCommand(fe, fmt.Sprintf("gamemap %s", next.GetName()))
 				}()
@@ -234,9 +231,6 @@ func ParsePrint(fe *frontend.Frontend) {
 		}
 	case PRINT_MEDIUM:
 		ParseObituary(fe, stripped)
-		//cl.Log.Println("PRINT", stripped)
-		//msgColor := ansiCode{foreground: ColorDarkGray, background: ColorWhite}.Render()
-		//cl.ConsoleBroadcast(msgColor + stripped + AnsiReset)
 	}
 
 	// re-stifle if needed
