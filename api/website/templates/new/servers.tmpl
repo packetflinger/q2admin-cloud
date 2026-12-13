@@ -40,30 +40,30 @@
 	<div class="q2a-panel-head">Servers</div>
 	{{if .Frontends}}
 	<div class="table-responsive">
-		<table class="table table-hover align-middle">
+		<table class="table table-hover align-middle" data-q2a-sortable>
 			<thead>
 				<tr>
-					<th>Server</th>
-					<th class="d-none d-md-table-cell">Address</th>
-					<th>Map</th>
-					<th class="text-end">Players</th>
-					<th class="d-none d-sm-table-cell">Connected</th>
+					<th data-q2a-sort="text" data-q2a-sort-default aria-sort="ascending">Server</th>
+					<th class="d-none d-md-table-cell" data-q2a-sort="text">Address</th>
+					<th data-q2a-sort="text">Map</th>
+					<th class="text-end" data-q2a-sort="number">Players</th>
+					<th class="d-none d-sm-table-cell" data-q2a-sort="newest">Connected</th>
 				</tr>
 			</thead>
 			<tbody>
 			{{range .Frontends}}
 				{{$up := and .Connected .Trusted}}
 				<tr>
-					<td>
+					<td data-q2a-value="{{.Name}}">
 						<span class="q2a-dot {{if $up}}online{{end}} me-2" title="{{if $up}}online{{else}}offline{{end}}"></span><span class="visually-hidden">{{if $up}}online{{else}}offline{{end}}</span>
 						<a href="/sv/{{.UUID}}/{{.Name}}" class="fw-semibold text-decoration-none">{{.Name}}</a>
 						{{if not .Enabled}}<span class="badge text-bg-secondary ms-1">disabled</span>{{end}}
 						{{if ne .Owner $.SessionUser.GetEmail}}<span class="badge text-bg-info ms-1" title="Shared with you by {{.Owner}}">shared</span>{{end}}
 					</td>
 					<td class="d-none d-md-table-cell q2a-mono">{{.IPAddress}}:{{.Port}}</td>
-					<td class="q2a-mono">{{if $up}}{{.CurrentMap}}{{else}}<span class="text-body-secondary">-</span>{{end}}</td>
-					<td class="text-end">{{if $up}}{{online .}}<span class="text-body-secondary">/{{.MaxPlayers}}</span>{{else}}<span class="text-body-secondary">-</span>{{end}}</td>
-					<td class="d-none d-sm-table-cell text-body-secondary">{{if $up}}{{ago .ConnectTime}}{{else}}offline{{end}}</td>
+					<td class="q2a-mono" data-q2a-value="{{if $up}}{{.CurrentMap}}{{end}}">{{if $up}}{{.CurrentMap}}{{else}}<span class="text-body-secondary">-</span>{{end}}</td>
+					<td class="text-end" data-q2a-value="{{if $up}}{{online .}}{{end}}">{{if $up}}{{online .}}<span class="text-body-secondary">/{{.MaxPlayers}}</span>{{else}}<span class="text-body-secondary">-</span>{{end}}</td>
+					<td class="d-none d-sm-table-cell text-body-secondary" data-q2a-value="{{if $up}}{{.ConnectTime}}{{end}}">{{if $up}}{{ago .ConnectTime}}{{else}}offline{{end}}</td>
 				</tr>
 			{{end}}
 			</tbody>

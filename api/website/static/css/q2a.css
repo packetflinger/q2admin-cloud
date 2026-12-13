@@ -186,6 +186,21 @@ a:hover { color: var(--q2a-accent-hover); }
 	white-space: nowrap;
 }
 .q2a-panel .table tbody tr:last-child > * { border-bottom: 0; }
+/* Sortable column headers (data-q2a-sortable tables, made by q2a.js) */
+.q2a-sort {
+	display: inline-flex;
+	align-items: center;
+	gap: .3rem;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+}
+.q2a-sort:hover, .q2a-sort:focus-visible { color: var(--bs-body-color); }
+.q2a-sort i { font-size: .65rem; }
 
 /* Stat tiles */
 .q2a-stat { padding: 1rem 1.1rem; }

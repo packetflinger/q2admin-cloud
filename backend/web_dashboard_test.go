@@ -83,3 +83,26 @@ func TestDashboardRedirectsToServers(t *testing.T) {
 		t.Errorf("/my-servers: status %d, want the servers table and stats", res.StatusCode)
 	}
 }
+
+// The servers table starts in name order, and marks its columns for q2a.js
+// to sort by.
+func TestServersTableSortable(t *testing.T) {
+	fes := sortByName([]*frontend.Frontend{{Name: "pf-tdm"}, {Name: "Alpha"}, {Name: "beta"}})
+	if got := []string{fes[0].Name, fes[1].Name, fes[2].Name}; got[0] != "Alpha" || got[1] != "beta" || got[2] != "pf-tdm" {
+		t.Errorf("sorted = %v, want Alpha, beta, pf-tdm", got)
+	}
+
+	data := samplePage()
+	data.Frontends = append(data.Frontends, &frontend.Frontend{Name: "down", UUID: "dead"})
+	out := renderPage(t, "servers.tmpl", "my-servers", data)
+	for _, want := range []string{
+		`<table class="table table-hover align-middle" data-q2a-sortable>`,
+		`<th data-q2a-sort="text" data-q2a-sort-default aria-sort="ascending">Server</th>`,
+		`<td data-q2a-value="down">`,
+		`<td class="q2a-mono" data-q2a-value="">`, // offline servers have no map, so sort last
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("servers table is missing %q", want)
+		}
+	}
+}

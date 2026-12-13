@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/gorilla/mux"
+	"github.com/packetflinger/q2admind/frontend"
 
 	pb "github.com/packetflinger/q2admind/proto"
 )
@@ -50,11 +52,24 @@ func serversPage(user *pb.User, span string) (PageResponse, error) {
 	}
 	out.SessionUser = user
 	out.Head.Title = "Servers | CloudAdmin"
-	out.Frontends = FrontendsByIdentity(user.GetEmail())
+	out.Frontends = sortByName(FrontendsByIdentity(user.GetEmail()))
 	out.NavHighlight.Servers = "active"
 	stats, err := loadStats(out.Frontends, span, true) // one row per player
 	out.Stats = stats
 	return out, err
+}
+
+// sortByName sorts fes by name, ignoring case, the servers table's default
+// order (its script can then re-sort by other columns).
+func sortByName(fes []*frontend.Frontend) []*frontend.Frontend {
+	names := map[*frontend.Frontend]string{}
+	for _, fe := range fes {
+		fe.Mu.Lock()
+		names[fe] = strings.ToLower(fe.Name)
+		fe.Mu.Unlock()
+	}
+	slices.SortStableFunc(fes, func(a, b *frontend.Frontend) int { return strings.Compare(names[a], names[b]) })
+	return fes
 }
 
 // DashboardRedirect sends the old /dashboard, which /my-servers replaced, there.

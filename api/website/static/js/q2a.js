@@ -46,3 +46,51 @@ document.querySelectorAll("[data-q2a-copy]").forEach((button) => {
 		button.innerHTML = '<i class="bi bi-check2 me-1"></i>Copied';
 	});
 });
+
+// Tables marked data-q2a-sortable sort by the column whose header is clicked,
+// for headers marked data-q2a-sort="text", "number" or "newest" (a Unix time,
+// most recent first). A cell's data-q2a-value, if set, is what it sorts by;
+// empty values go last either way. Ties, and the first sort, use the header
+// marked data-q2a-sort-default, always ascending.
+document.querySelectorAll("table[data-q2a-sortable]").forEach((table) => {
+	const headers = [...table.tHead.rows[0].cells];
+	const byDefault = headers.findIndex((th) => th.hasAttribute("data-q2a-sort-default"));
+	const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+	const value = (row, col) => {
+		const cell = row.cells[col];
+		return (cell.dataset.q2aValue ?? cell.textContent).trim();
+	};
+	const compare = (row1, row2, col, dir) => {
+		const a = value(row1, col), b = value(row2, col);
+		if (!a || !b) return !a - !b;
+		switch (headers[col].dataset.q2aSort) {
+		case "number": return dir * (Number(a) - Number(b));
+		case "newest": return dir * (Number(b) - Number(a));
+		}
+		return dir * collator.compare(a, b);
+	};
+	const sort = (col, dir) => {
+		const body = table.tBodies[0];
+		const rows = [...body.rows].sort((a, b) => compare(a, b, col, dir) || compare(a, b, byDefault, 1));
+		body.append(...rows);
+		headers.forEach((th, i) => {
+			if (!th.dataset.q2aSort) return;
+			const sorted = i === col;
+			if (sorted) th.setAttribute("aria-sort", dir > 0 ? "ascending" : "descending");
+			else th.removeAttribute("aria-sort");
+			th.querySelector("i").className = sorted ? (dir > 0 ? "bi bi-caret-up-fill" : "bi bi-caret-down-fill") : "bi bi-chevron-expand opacity-50";
+		});
+	};
+	headers.forEach((th, col) => {
+		if (!th.dataset.q2aSort) return;
+		const button = document.createElement("button");
+		button.type = "button";
+		button.className = "q2a-sort";
+		button.append(...th.childNodes, document.createElement("i"));
+		th.append(button);
+		button.addEventListener("click", () => {
+			sort(col, th.getAttribute("aria-sort") === "ascending" ? -1 : 1);
+		});
+	});
+	sort(byDefault, 1);
+});
