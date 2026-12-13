@@ -45,23 +45,37 @@ func handshakeSetup(t *testing.T) (*frontend.Frontend, *rsa.PrivateKey) {
 	return fe, feKey
 }
 
+// fakeQ2Admin is q2admin's end of a connection, after the handshake.
+type fakeQ2Admin struct {
+	reply      []byte        // what the backend sent after checking our answer, nil if it hung up
+	sessionKey []byte        // for encrypting what we send, if we got in
+	conn       net.Conn      // our end
+	done       chan struct{} // closed when HandleConnection returns
+}
+
+// hangUp closes our end and waits for HandleConnection to finish.
+func (q *fakeQ2Admin) hangUp(t *testing.T) {
+	t.Helper()
+	q.conn.Close()
+	q.wait(t)
+}
+
+func (q *fakeQ2Admin) wait(t *testing.T) {
+	t.Helper()
+	select {
+	case <-q.done:
+	case <-time.After(10 * time.Second):
+		t.Fatal("HandleConnection didn't return")
+	}
+}
+
 // connectAs runs q2admin's side of the handshake against HandleConnection,
-// answering the challenge with key, and returns the frame the backend sends
-// once it has checked the answer (nil if it hung up instead), and a func
-// that hangs up and waits for HandleConnection to finish.
-func connectAs(t *testing.T, key *rsa.PrivateKey) ([]byte, func()) {
+// answering the challenge with key.
+func connectAs(t *testing.T, key *rsa.PrivateKey) *fakeQ2Admin {
 	t.Helper()
 	ours, theirs := net.Pipe()
-	done := make(chan struct{})
-	go func() { be.HandleConnection(ours); close(done) }()
-	hangUp := func() {
-		theirs.Close()
-		select {
-		case <-done:
-		case <-time.After(10 * time.Second):
-			t.Fatal("HandleConnection didn't return")
-		}
-	}
+	q := &fakeQ2Admin{conn: theirs, done: make(chan struct{})}
+	go func() { be.HandleConnection(ours); close(q.done) }()
 	theirs.SetDeadline(time.Now().Add(5 * time.Second))
 
 	nonce := crypto.RandomBytes(challengeLength)
@@ -98,6 +112,7 @@ func connectAs(t *testing.T, key *rsa.PrivateKey) ([]byte, func()) {
 			t.Fatal("the backend answered our challenge wrongly")
 		}
 		backendChallenge = blob[len(digest) : len(digest)+challengeLength]
+		q.sessionKey = blob[len(digest)+challengeLength:]
 	}
 	digest, _ := crypto.MessageDigest(backendChallenge)
 	answer, err := crypto.PublicEncrypt(&be.privateKey.PublicKey, digest)
@@ -111,8 +126,8 @@ func connectAs(t *testing.T, key *rsa.PrivateKey) ([]byte, func()) {
 	if _, err := theirs.Write(MakeFrame(auth.Data)); err != nil {
 		t.Fatal(err)
 	}
-	reply, _ := ReadFrame(theirs)
-	return reply, hangUp
+	q.reply, _ = ReadFrame(theirs)
+	return q
 }
 
 // connectedState is what a second connection mustn't change.
@@ -146,19 +161,19 @@ func TestHandshakeLeavesConnectedFrontendAlone(t *testing.T) {
 	before := stateOf(fe)
 
 	impostor, _ := testKey(t)
-	reply, hangUp := connectAs(t, impostor)
-	hangUp()
-	if reply != nil {
-		t.Errorf("an impostor got a reply after failing to authenticate: %q", reply)
+	q := connectAs(t, impostor)
+	q.hangUp(t)
+	if q.reply != nil {
+		t.Errorf("an impostor got a reply after failing to authenticate: %q", q.reply)
 	}
 	if got := stateOf(fe); !equalState(got, before) {
 		t.Errorf("an impostor changed the connected frontend: %+v, was %+v", got, before)
 	}
 
-	reply, hangUp = connectAs(t, feKey)
-	hangUp()
-	if len(reply) == 0 || reply[0] != SCMDError || !strings.Contains(string(reply), "already connected") {
-		t.Errorf("a duplicate server got %q, want an error saying it's already connected", reply)
+	q = connectAs(t, feKey)
+	q.hangUp(t)
+	if len(q.reply) == 0 || q.reply[0] != SCMDError || !strings.Contains(string(q.reply), "already connected") {
+		t.Errorf("a duplicate server got %q, want an error saying it's already connected", q.reply)
 	}
 	if got := stateOf(fe); !equalState(got, before) {
 		t.Errorf("a duplicate server changed the connected frontend: %+v, was %+v", got, before)
@@ -174,15 +189,55 @@ func equalState(a, b connectedState) bool {
 // it hangs up.
 func TestHandshakeConnects(t *testing.T) {
 	fe, feKey := handshakeSetup(t)
-	reply, hangUp := connectAs(t, feKey)
-	if len(reply) == 0 || reply[0] != SCMDTrusted {
-		t.Fatalf("got %q, want SCMDTrusted", reply)
+	q := connectAs(t, feKey)
+	if len(q.reply) == 0 || q.reply[0] != SCMDTrusted {
+		t.Fatalf("got %q, want SCMDTrusted", q.reply)
 	}
 	if st := stateOf(fe); !st.connected || st.port != 27910 || st.send == nil || st.recv == nil {
 		t.Errorf("after authenticating: %+v", st)
 	}
-	hangUp()
+	q.hangUp(t)
 	if st := stateOf(fe); st.connected || st.trusted || st.conn != nil {
 		t.Errorf("after hanging up: %+v", st)
+	}
+}
+
+// A frontend that stops sending, its connection dead without having closed,
+// is disconnected once frontendIdleTimeout passes; pings keep it connected.
+func TestIdleFrontendDisconnected(t *testing.T) {
+	fe, feKey := handshakeSetup(t)
+	saved := frontendIdleTimeout
+	t.Cleanup(func() { frontendIdleTimeout = saved })
+	frontendIdleTimeout = 300 * time.Millisecond
+
+	q := connectAs(t, feKey)
+	if len(q.reply) == 0 || q.reply[0] != SCMDTrusted {
+		t.Fatalf("got %q, want SCMDTrusted", q.reply)
+	}
+	send, err := crypto.NewStream(q.sessionKey, crypto.ToBackend)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 6 { // twice the timeout, pinging three times as often
+		time.Sleep(100 * time.Millisecond)
+		ping, _ := send.Seal([]byte{CMDPing})
+		if _, err := q.conn.Write(MakeFrame(ping)); err != nil {
+			t.Fatalf("pinging: %v", err)
+		}
+		if _, err := ReadFrame(q.conn); err != nil { // the pong
+			t.Fatalf("reading the pong: %v", err)
+		}
+	}
+	if !stateOf(fe).connected {
+		t.Fatal("disconnected while pinging")
+	}
+
+	start := time.Now()
+	q.wait(t) // without pinging or hanging up
+	if waited := time.Since(start); waited < frontendIdleTimeout {
+		t.Errorf("disconnected after %v, before the %v timeout", waited, frontendIdleTimeout)
+	}
+	if stateOf(fe).connected {
+		t.Error("still connected after timing out")
 	}
 }

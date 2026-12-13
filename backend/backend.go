@@ -468,6 +468,14 @@ func SendError(fe *frontend.Frontend, pl *frontend.Player, severity int, err str
 // handshakeTimeout is how long a new connection gets to authenticate.
 const handshakeTimeout = 15 * time.Second
 
+// frontendIdleTimeout is how long a connected frontend can go without
+// sending anything before its connection is taken to be dead and closed.
+// q2admin pings every 40 seconds (PING_FREQ_SECS), so this allows for two
+// lost pings. Without it a server whose connection died without closing
+// (a power cut, a network drop) would still count as connected, and be
+// refused when it came back. A var so tests can shorten it.
+var frontendIdleTimeout = 2 * time.Minute
+
 // handshakeError tells a frontend that hasn't been let in why, before its
 // connection is closed. q2admin shows it on the server console.
 func handshakeError(c net.Conn, reason string) {
@@ -693,12 +701,19 @@ func (b *Backend) HandleConnection(c net.Conn) {
 	// - send any responses
 	var reason string // why the connection ended, for its history
 	for {
+		c.SetReadDeadline(time.Now().Add(frontendIdleTimeout))
 		payload, err := ReadFrame(c)
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				be.Logf(LogLevelInfo, "[%s] disconnected\n", fe.Name)
 				fe.Log.Println("frontend disconnected")
 				reason = "closed by the server"
+				break
+			}
+			if errors.Is(err, os.ErrDeadlineExceeded) {
+				be.Logf(LogLevelInfo, "[%s] nothing received for %v, disconnecting\n", fe.Name, frontendIdleTimeout)
+				fe.Log.Printf("nothing received for %v, disconnecting\n", frontendIdleTimeout)
+				reason = "timed out"
 				break
 			}
 			be.Logf(LogLevelInfo, "[%s] read error: %v\n", fe.Name, err)
