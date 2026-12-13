@@ -465,6 +465,20 @@ func SendError(fe *frontend.Frontend, pl *frontend.Player, severity int, err str
 	SendMessages(fe)
 }
 
+// handshakeTimeout is how long a new connection gets to authenticate.
+const handshakeTimeout = 15 * time.Second
+
+// handshakeError tells a frontend that hasn't been let in why, before its
+// connection is closed. q2admin shows it on the server console.
+func handshakeError(c net.Conn, reason string) {
+	var m message.Buffer
+	m.WriteByte(SCMDError)
+	m.WriteByte(-1)
+	m.WriteByte(500)
+	m.WriteString(reason)
+	c.Write(MakeFrame(m.Data))
+}
+
 // Accept (or deny) a new connection.
 // The first message sent should identify the game server (our client) and
 // trigger the authentication process. If auth succeeds, connection persists
@@ -485,6 +499,9 @@ func SendError(fe *frontend.Frontend, pl *frontend.Player, severity int, err str
 // Called from main loop when a new connection is made
 func (b *Backend) HandleConnection(c net.Conn) {
 	defer c.Close()
+	// Whoever connects gets this long to authenticate, so a connection that
+	// stalls partway through doesn't hang around.
+	c.SetDeadline(time.Now().Add(handshakeTimeout))
 
 	input, err := ReadFrame(c)
 	if err != nil {
@@ -533,20 +550,100 @@ func (b *Backend) HandleConnection(c net.Conn) {
 		return
 	}
 
-	fe.Path = path.Join("clients", fe.Name)
+	// Until it authenticates, this could be anyone who knows the UUID, and
+	// the frontend may already be connected. So the handshake leaves fe alone
+	// and keeps its state here, only taking over fe once authenticated.
+	fe.Mu.Lock()
+	name, keyData := fe.Name, fe.PublicKeyData
+	fe.Mu.Unlock()
+	be.Logf(LogLevelNormal, "[%s] %s connecting...\n", name, c.RemoteAddr())
 
+	if greeting.version < versionRequired {
+		be.Logf(LogLevelNormal, "[%s] game version < %d required, found %d\n", name, versionRequired, greeting.version)
+		return
+	}
+
+	pubkey, err := crypto.LoadPublicKey([]byte(keyData))
+	if err != nil {
+		be.Logf(LogLevelNormal, "[%s] error loading public key: %v\n", name, err)
+		return
+	}
+	challenge := crypto.RandomBytes(challengeLength)
+	blob := append(hash, challenge...)
+
+	// If client requests encrypted transit, generate the session key and
+	// append it. Nothing else is needed: GCM nonces come from counting frames
+	// (see crypto.Stream), so both ends start at zero.
+	var send, recv *crypto.Stream
+	if greeting.encrypted {
+		key := crypto.RandomBytes(crypto.AESKeyLength)
+		send, err = crypto.NewStream(key, crypto.ToFrontend)
+		if err != nil {
+			be.Logf(LogLevelNormal, "[%s] session key: %v\n", name, err)
+			return
+		}
+		recv, err = crypto.NewStream(key, crypto.ToBackend)
+		if err != nil {
+			be.Logf(LogLevelNormal, "[%s] session key: %v\n", name, err)
+			return
+		}
+		blob = append(blob, key...)
+	}
+
+	// Encrypt the whole blob with client's public key so only that client can
+	// possibly decrypt it.
+	blobCipher, err := crypto.PublicEncrypt(pubkey, blob)
+	if err != nil {
+		be.Logf(LogLevelNormal, "[%s] auth failed: %v\n", name, err)
+		return
+	}
+
+	var ack message.Buffer
+	ack.WriteByte(SCMDHelloAck)
+	ack.WriteShort(len(blobCipher))
+	ack.WriteData(blobCipher)
+	if _, err := c.Write(MakeFrame(ack.Data)); err != nil {
+		be.Logf(LogLevelDebug, "[%s] write error: %v\n", name, err)
+		return
+	}
+
+	// read the client signature
+	input, err = ReadFrame(c)
+	if err != nil {
+		be.Logf(LogLevelNormal, "[%s] error reading client auth response: %v\n", name, err)
+		return
+	}
+
+	msg = message.NewBuffer(input)
+	verified, err := b.AuthenticateClient(&msg, name, challenge)
+	if err != nil {
+		be.Logf(LogLevelNormal, "%v", err)
+		handshakeError(c, err.Error())
+	}
+
+	if !verified {
+		be.Logf(LogLevelNormal, "[%s] authentication failed for %s\n", name, c.RemoteAddr())
+		return
+	}
+
+	// One connection per frontend. A second one that authenticates is
+	// another server with the same UUID and keys (a copied config, say), so
+	// it's turned away and the frontend that's connected carries on.
+	fe.Mu.Lock()
+	if fe.Connected {
+		fe.Mu.Unlock()
+		be.Logf(LogLevelNormal, "[%s] already connected, refusing another connection from %s\n", name, c.RemoteAddr())
+		if fe.Log != nil {
+			fe.Log.Printf("refused a second connection from %s: already connected\n", c.RemoteAddr())
+		}
+		handshakeError(c, "another server is already connected to CloudAdmin with this UUID")
+		return
+	}
+	fe.Path = path.Join("clients", fe.Name)
 	fe.Log, err = NewFrontendLogger(fe)
 	if err != nil {
 		be.Logf(LogLevelNormal, "[%s] error creating logger: %v\n", fe.Name, err)
 	}
-	fe.Log.Printf("[%s] connecting...\n", fe.IPAddress)
-
-	if greeting.version < versionRequired {
-		be.Logf(LogLevelNormal, "game version < %d required, found %d\n", versionRequired, greeting.version)
-		fe.Log.Printf("game version < %d required, found %d\n", versionRequired, greeting.version)
-		return
-	}
-
 	fe.Port = greeting.port
 	fe.Encrypted = greeting.encrypted
 	fe.Connection = &c
@@ -554,93 +651,41 @@ func (b *Backend) HandleConnection(c net.Conn) {
 	fe.Version = greeting.version
 	fe.MaxPlayers = greeting.maxPlayers
 	fe.Server = &be
-
-	pubkey, err := crypto.LoadPublicKey([]byte(fe.PublicKeyData))
-	if err != nil {
-		be.Logf(LogLevelNormal, "error loading public key: %v\n", err)
-		return
-	}
 	fe.PublicKey = pubkey
-	fe.Challenge = crypto.RandomBytes(challengeLength)
-	blob := append(hash, fe.Challenge...)
-
-	// If client requests encrypted transit, generate the session key and
-	// append it. Nothing else is needed: GCM nonces come from counting frames
-	// (see crypto.Stream), so both ends start at zero.
-	if fe.Encrypted {
-		key := crypto.RandomBytes(crypto.AESKeyLength)
-		send, err := crypto.NewStream(key, crypto.ToFrontend)
-		if err != nil {
-			be.Logf(LogLevelNormal, "[%s] session key: %v\n", fe.Name, err)
-			return
-		}
-		recv, err := crypto.NewStream(key, crypto.ToBackend)
-		if err != nil {
-			be.Logf(LogLevelNormal, "[%s] session key: %v\n", fe.Name, err)
-			return
-		}
-		fe.SendMu.Lock()
-		fe.SendStream = send
-		fe.SendMu.Unlock()
-		fe.RecvStream = recv
-		fe.NextRecv = nil
-		blob = append(blob, key...)
-	}
-
-	// Encrypt the whole blob with client's public key so only that client can
-	// possibly decrypt it.
-	blobCipher, err := crypto.PublicEncrypt(fe.PublicKey, blob)
-	if err != nil {
-		be.Logf(LogLevelNormal, "[%s] auth failed: %v\n", fe.Name, err)
-		return
-	}
-
-	out := &fe.MessageOut
-	out.WriteByte(SCMDHelloAck)
-	out.WriteShort(len(blobCipher))
-	out.WriteData(blobCipher)
-	SendMessages(fe)
-
-	// read the client signature
-	input, err = ReadFrame(c)
-	if err != nil {
-		be.Logf(LogLevelNormal, "error reading client auth response: %v\n", err)
-		return
-	}
-
-	msg = message.NewBuffer(input)
-	verified, err := b.AuthenticateClient(&msg, fe)
-	if err != nil {
-		be.Logf(LogLevelNormal, "%v", err)
-		SendError(fe, nil, 500, err.Error())
-	}
-
-	if !verified {
-		be.Logf(LogLevelNormal, "[%s] authentication failed\n", fe.Name)
-		fe.Log.Println("authentication failed, disconnecting")
-		return
-	}
+	fe.Challenge = challenge
+	fe.SendMu.Lock()
+	fe.SendStream = send
+	fe.SendMu.Unlock()
+	fe.RecvStream = recv
+	fe.NextRecv = nil
+	fe.Mu.Unlock()
+	c.SetDeadline(time.Time{})
 
 	be.Logf(LogLevelNormal, "[%s] authenticated\n", fe.Name)
-	fe.Log.Println("authenticated")
+	fe.Log.Printf("[%s] authenticated\n", c.RemoteAddr())
 
+	fe.Mu.Lock()
+	out := &fe.MessageOut
 	out.WriteByte(SCMDTrusted)
-	SendMessages(fe)
+	SendMessages(fe) // before Trusted, so it isn't sealed
 	fe.Trusted = true
 	fe.ConnectTime = time.Now().Unix()
-	logConnection(fe, true, "")
 	fe.Players = make([]frontend.Player, fe.MaxPlayers)
 	fe.Invites = frontend.InviteBucket{
 		Tokens: MaxInviteTokens,
 		Max:    MaxInviteTokens,
 		Freq:   30,
 	}
+	fe.Mu.Unlock()
+	logConnection(fe, true, "")
 
 	vars, err := fe.FetchServerVars()
 	if err != nil {
 		be.Logf(LogLevelInfo, "error fetching %q vars: %v", fe.Name, err)
 	}
+	fe.Mu.Lock()
 	fe.ServerVars = vars
+	fe.Mu.Unlock()
 
 	// main connection loop for this frontend
 	// - wait for input

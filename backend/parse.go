@@ -101,36 +101,33 @@ func ParseGreeting(msg *message.Buffer) (greeting, error) {
 }
 
 // Parse the client's response to the server's auth challenge and compare the
-// results.
-func (s *Backend) AuthenticateClient(msg *message.Buffer, fe *frontend.Frontend) (bool, error) {
+// results. name is the frontend's, for errors.
+func (s *Backend) AuthenticateClient(msg *message.Buffer, name string, challenge []byte) (bool, error) {
 	if msg == nil {
 		return false, fmt.Errorf("null msg buffer")
 	}
-	if fe == nil {
-		return false, fmt.Errorf("null frontend")
-	}
 	if msg.Length != crypto.RSAKeyLength+3 {
-		return false, fmt.Errorf("[%s] invalid frontend auth length (%d)", fe.Name, msg.Length)
+		return false, fmt.Errorf("[%s] invalid frontend auth length (%d)", name, msg.Length)
 	}
 
 	cmd := msg.ReadByte()
 	if cmd != CMDAuth {
-		return false, fmt.Errorf("[%s] not a frontend auth message", fe.Name)
+		return false, fmt.Errorf("[%s] not a frontend auth message", name)
 	}
 
 	cipher := msg.ReadData(msg.ReadShort())
 	if len(cipher) == 0 {
-		return false, fmt.Errorf("[%s] invalid cipher length", fe.Name)
+		return false, fmt.Errorf("[%s] invalid cipher length", name)
 	}
 
 	digestFromFrontend, err := crypto.PrivateDecrypt(s.privateKey, cipher)
 	if err != nil {
-		be.Logf(LogLevelNormal, "[%s] private key error: %v", fe.Name, err)
+		be.Logf(LogLevelNormal, "[%s] private key error: %v", name, err)
 	}
 
-	digestFromServer, err := crypto.MessageDigest(fe.Challenge)
+	digestFromServer, err := crypto.MessageDigest(challenge)
 	if err != nil {
-		be.Logf(LogLevelInfo, "[%s] hashing error: %v\n", fe.Name, err)
+		be.Logf(LogLevelInfo, "[%s] hashing error: %v\n", name, err)
 	}
 
 	return bytes.Equal(digestFromFrontend, digestFromServer), nil
