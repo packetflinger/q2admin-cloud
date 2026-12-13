@@ -96,7 +96,7 @@ func TestConsoleShowsQ2Text(t *testing.T) {
 
 	// OpenTDM's end-of-match stats header, as reported
 	got := send(PRINT_HIGH, "            "+hi("Item")+" | "+hi("Acc.")+" "+hi("Kills")+"\n")
-	if !strings.Contains(got, "\033[32mItem\033[30m | \033[32mAcc.\033[30m \033[32mKills") {
+	if !strings.Contains(got, "\033[32mItem\033[95m | \033[32mAcc.\033[95m \033[32mKills") {
 		t.Errorf("stats header = %q", got)
 	}
 	if !strings.Contains(logged.String(), hi("Item")) {

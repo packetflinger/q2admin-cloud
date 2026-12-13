@@ -216,7 +216,7 @@ func ParsePrint(fe *frontend.Frontend) {
 		fe.ConsoleBroadcast(Font([]int{ColorGreen, WeightBold}, linkChatName(fe, stripped, ColorGreen)))
 	case PRINT_HIGH:
 		fe.Log.Println("PRINT", stripped)
-		fe.ConsoleBroadcast(Font([]int{ColorBlack, bgcolor(ColorLightGray)}, q2Text(stripped, ColorBlack)))
+		fe.ConsoleBroadcast(Font([]int{ColorBrightMagenta}, q2Text(stripped, ColorBrightMagenta)))
 
 		// change the map
 		fmt.Println(stripped)
