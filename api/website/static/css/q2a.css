@@ -243,6 +243,9 @@ a:hover { color: var(--q2a-accent-hover); }
 	background: #0b0d12;
 	padding: .5rem;
 }
+/* xterm.js gives links (player and server names) a dashed underline, and a
+   solid one inline while hovered; they read better as plain text. */
+.q2a-console .xterm-underline-5 { text-decoration: none !important; }
 
 .q2a-prose { max-width: 75ch; }
 
