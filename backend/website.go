@@ -136,6 +136,8 @@ type PageResponse struct {
 	Player        *frontend.Player
 	RecentPlayer  *RecentPlayerPage // one player's visits, for /recent-players
 	Signals       []SignalEvent     // the server page's latest signals
+	SignalLimit   int               // how many signals the server page lists
+	SignalLimits  []int             // the choices for SignalLimit
 }
 
 type ActiveServer struct {

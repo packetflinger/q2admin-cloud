@@ -11,6 +11,7 @@ import (
 	"log"
 	"net"
 	"net/http"
+	"net/url"
 	"path"
 	"regexp"
 	"slices"
@@ -61,13 +62,16 @@ func WebsiteHandlerServerView(w http.ResponseWriter, r *http.Request) {
 	if fe == nil {
 		return
 	}
-	renderServerView(w, user, fe, notices[r.URL.Query().Get("notice")], "", r.URL.Query().Get("span"))
+	renderServerView(w, user, fe, notices[r.URL.Query().Get("notice")], "", r.URL.Query())
 }
 
 // renderServerView shows fe's page, optionally with a notice from a previous
-// action or the reason a settings change was rejected.
-func renderServerView(w http.ResponseWriter, user *pb.User, fe *frontend.Frontend, notice *Notice, formError, span string) {
+// action or the reason a settings change was rejected. query holds the
+// page's choices: the stats span and how many signals to list.
+func renderServerView(w http.ResponseWriter, user *pb.User, fe *frontend.Frontend, notice *Notice, formError string, query url.Values) {
 	data := PageResponse{SessionUser: user, Frontend: fe, Notice: notice, FormError: formError}
+	data.SignalLimit, data.SignalLimits = signalLimitFrom(query), ServerSignalLimits
+	span := query.Get("span")
 	fe.Mu.Lock()
 	data.CanEdit = strings.EqualFold(fe.Owner, user.GetEmail()) // delegates can't change settings
 	fe.Mu.Unlock()
@@ -82,7 +86,7 @@ func renderServerView(w http.ResponseWriter, user *pb.User, fe *frontend.Fronten
 		http.Error(w, "500 - unable to load stats", http.StatusInternalServerError)
 		return
 	}
-	if data.Signals, err = loadSignals([]*frontend.Frontend{fe}, "", signalsShown); err != nil {
+	if data.Signals, err = loadSignals([]*frontend.Frontend{fe}, "", data.SignalLimit); err != nil {
 		log.Println(err)
 		http.Error(w, "500 - unable to load signals", http.StatusInternalServerError)
 		return
@@ -356,7 +360,7 @@ func WebEditServer(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if err != nil {
-		renderServerView(w, user, f, nil, err.Error(), "")
+		renderServerView(w, user, f, nil, err.Error(), nil)
 		return
 	}
 	addr := strings.TrimSpace(r.PostFormValue("serveraddr"))

@@ -1,6 +1,7 @@
 package backend
 
 import (
+	"net/url"
 	"strings"
 	"testing"
 
@@ -159,5 +160,29 @@ func TestSignalPages(t *testing.T) {
 	data.Signals = nil
 	if out = renderPage(t, "server-view.tmpl", "server-view", data); !strings.Contains(out, "No signals yet.") {
 		t.Error("server page without signals should say so")
+	}
+}
+
+// The server page lists 10 signals unless signals= picks another choice.
+func TestServerSignalLimit(t *testing.T) {
+	for q, want := range map[string]int{"": 10, "signals=50": 50, "signals=7": 10, "signals=x": 10} {
+		v, _ := url.ParseQuery(q)
+		if got := signalLimitFrom(v); got != want {
+			t.Errorf("signalLimitFrom(%q) = %d, want %d", q, got, want)
+		}
+	}
+	data := samplePage()
+	data.SignalLimit, data.SignalLimits = 20, ServerSignalLimits
+	data.Signals = []SignalEvent{{Time: 100, Event: SignalRaised, SignalName: "chatflood", Points: 15, Score: 15, Name: "alpha"}}
+	out := renderPage(t, "server-view.tmpl", "server-view", data)
+	for _, want := range []string{
+		`<option value="20" selected>`, `<option value="100">`,
+		`<input type="hidden" name="span" value="24h">`, // keeps the stats span
+		`<table class="table table-sm table-hover align-middle mb-0" data-q2a-sortable>`,
+		`<td class="text-end d-none d-md-table-cell" data-q2a-value="15">`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("server page is missing %q", want)
+		}
 	}
 }

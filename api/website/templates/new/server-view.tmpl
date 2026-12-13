@@ -126,7 +126,17 @@
 		</div>
 
 		<div class="q2a-panel mt-3" id="signals">
-			<div class="q2a-panel-head">Latest signals</div>
+			<div class="q2a-panel-head d-flex flex-wrap align-items-center justify-content-between gap-2">
+				<span>Latest signals</span>
+				<form method="get" action="#signals" class="d-flex align-items-center gap-2 fw-normal">
+					{{with $.Stats}}<input type="hidden" name="span" value="{{.Span}}">{{end}}
+					<label for="signals-limit" class="small text-body-secondary text-nowrap">Show</label>
+					<select class="form-select form-select-sm" id="signals-limit" name="signals" onchange="this.form.submit()">
+						{{range $.SignalLimits}}<option value="{{.}}"{{if eq . $.SignalLimit}} selected{{end}}>{{.}}</option>{{end}}
+					</select>
+					<noscript><button class="btn btn-sm btn-outline-secondary" type="submit">Show</button></noscript>
+				</form>
+			</div>
 			{{template "signal-table" (signalArgs .Signals false)}}
 		</div>
 	</div>

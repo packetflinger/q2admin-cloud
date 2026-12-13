@@ -8,7 +8,9 @@ package backend
 import (
 	"cmp"
 	"fmt"
+	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -22,9 +24,23 @@ const (
 	SignalRemoved        // the player's score reached the threshold, they're being removed
 )
 
-// signalsShown is how many signal events the server and recent player pages
-// list.
+// signalsShown is how many signal events the recent player page lists.
 const signalsShown = 50
+
+// ServerSignalLimits are the choices for how many signal events the server
+// page lists, and the default.
+var (
+	ServerSignalLimits = []int{10, 20, 50, 100}
+	serverSignalLimit  = 10
+)
+
+// signalLimitFrom returns the signals= choice in query, or the default.
+func signalLimitFrom(query url.Values) int {
+	if n, err := strconv.Atoi(query.Get("signals")); err == nil && slices.Contains(ServerSignalLimits, n) {
+		return n
+	}
+	return serverSignalLimit
+}
 
 // SignalEvent is one CMDSignal, as saved.
 type SignalEvent struct {
