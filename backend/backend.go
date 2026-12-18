@@ -245,6 +245,9 @@ func (b *Backend) DeleteFrontend(name string) error {
 	if _, err = db.Handle.Exec("DELETE FROM frontend_delegate WHERE frontend_id = ?", fe.ID); err != nil {
 		return fmt.Errorf("error removing frontend %q's delegates: %v", name, err)
 	}
+	if _, err = db.Handle.Exec("DELETE FROM frontend_maplist WHERE frontend_id = ?", fe.ID); err != nil {
+		return fmt.Errorf("error removing frontend %q's maplist: %v", name, err)
+	}
 	// a new slice, so snapshots from Frontends() stay intact
 	b.frontendsMu.Lock()
 	defer b.frontendsMu.Unlock()

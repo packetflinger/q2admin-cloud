@@ -101,6 +101,9 @@ func Open(filename string) (Database, error) {
 	if _, err := db.Exec(signalSchema); err != nil {
 		return database, fmt.Errorf("error creating signal history table: %v", err)
 	}
+	if _, err := db.Exec(maplistSchema); err != nil {
+		return database, fmt.Errorf("error creating maplist tables: %v", err)
+	}
 	for _, c := range columnAdditions {
 		if err := addColumnIfMissing(db, c.table, c.column, c.decl); err != nil {
 			return database, err
@@ -213,6 +216,45 @@ CREATE TABLE IF NOT EXISTS "player_signal" (
 );
 CREATE INDEX IF NOT EXISTS "player_signal_frontend_time" ON "player_signal" ("frontend_id", "time");
 CREATE INDEX IF NOT EXISTS "player_signal_name" ON "player_signal" ("name");`
+
+// maplistSchema holds users' maplists: the maps a server plays in turn.
+// Entries are ordered by position. Each override (flags for dmflags,
+// fraglimit, timelimit) and player limit (min_players, max_players) is off
+// at 0. frontend_maplist is each server's maplist and its place in it:
+// entry_id is the map playing now (0 before the first change) and wraps
+// counts how often it went past the end. The saved_ columns hold a cvar's
+// value from before the maplist first overrode it, NULL when nothing is
+// overridden, so it can be put back. A row is kept with maplist_id 0 after
+// a server's maplist is removed, so those saved values aren't lost.
+const maplistSchema = `
+CREATE TABLE IF NOT EXISTS "maplist" (
+	"id"	INTEGER PRIMARY KEY AUTOINCREMENT,
+	"uuid"	TEXT NOT NULL UNIQUE,
+	"owner"	TEXT NOT NULL,
+	"name"	TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "maplist_owner" ON "maplist" ("owner");
+CREATE TABLE IF NOT EXISTS "maplist_entry" (
+	"id"	INTEGER PRIMARY KEY AUTOINCREMENT,
+	"maplist_id"	INTEGER NOT NULL,
+	"position"	INTEGER NOT NULL,
+	"name"	TEXT NOT NULL,
+	"flags"	INTEGER NOT NULL DEFAULT 0,
+	"min_players"	INTEGER NOT NULL DEFAULT 0,
+	"max_players"	INTEGER NOT NULL DEFAULT 0,
+	"fraglimit"	INTEGER NOT NULL DEFAULT 0,
+	"timelimit"	INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS "maplist_entry_list" ON "maplist_entry" ("maplist_id", "position");
+CREATE TABLE IF NOT EXISTS "frontend_maplist" (
+	"frontend_id"	INTEGER PRIMARY KEY,
+	"maplist_id"	INTEGER NOT NULL,
+	"entry_id"	INTEGER NOT NULL DEFAULT 0,
+	"wraps"	INTEGER NOT NULL DEFAULT 0,
+	"saved_dmflags"	TEXT,
+	"saved_fraglimit"	TEXT,
+	"saved_timelimit"	TEXT
+);`
 
 // columnAdditions are small schema changes applied to existing databases when
 // they're opened.
