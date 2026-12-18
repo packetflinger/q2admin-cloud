@@ -99,7 +99,16 @@ func renderServerView(w http.ResponseWriter, user *pb.User, fe *frontend.Fronten
 	}
 	fe.Mu.Lock()
 	data.Head.Title = fe.Name + " | CloudAdmin"
+	feID := fe.ID
 	fe.Mu.Unlock()
+	if data.CanEdit { // for the maplist setting
+		if data.Maplists, err = MyMaplists(user.GetEmail()); err != nil {
+			log.Println(err)
+		}
+		if data.ServerMaplist, err = serverMaplist(feID); err != nil {
+			log.Println(err)
+		}
+	}
 	data.NavHighlight.Servers = "active"
 	tmpl, err := parsePage("server-view.tmpl")
 	if err != nil {
@@ -453,4 +462,37 @@ func ServerKeysHandler(w http.ResponseWriter, r *http.Request) {
 // never stored.
 type KeyPair struct {
 	Private, Public string
+}
+
+// ServerMaplistHandler sets the server's maplist to one of its owner's
+// maplists, or removes it when none is chosen.
+func ServerMaplistHandler(w http.ResponseWriter, r *http.Request) {
+	user, err := GetSessionUser(r)
+	if err != nil {
+		RedirectToSignon(w, r)
+		return
+	}
+	fe := frontendFor(w, r, user, true) // settings
+	if fe == nil {
+		return
+	}
+	fe.Mu.Lock()
+	id, back := fe.ID, path.Join("/sv", fe.UUID, fe.Name)
+	fe.Mu.Unlock()
+	listID := r.PostFormValue("maplist")
+	err = SetServerMaplist(user.GetEmail(), id, listID)
+	if errors.Is(err, errNoMaplist) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		log.Println(err)
+		http.Error(w, "500 - unable to save the maplist", http.StatusInternalServerError)
+		return
+	}
+	notice := "listset"
+	if listID == "" {
+		notice = "listunset"
+	}
+	http.Redirect(w, r, back+"?notice="+notice+"#settings", http.StatusSeeOther)
 }

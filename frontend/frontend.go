@@ -23,7 +23,6 @@ import (
 	"github.com/packetflinger/libq2/state"
 	"github.com/packetflinger/q2admind/crypto"
 	"github.com/packetflinger/q2admind/database"
-	"github.com/packetflinger/q2admind/maprotator"
 	"google.golang.org/protobuf/encoding/prototext"
 
 	pb "github.com/packetflinger/q2admind/proto"
@@ -68,7 +67,6 @@ type Frontend struct {
 	IPAddress     string              // used for teleporting
 	Log           *log.Logger         // log stuff here
 	LogFile       *os.File            // pointer to file so we can close when client disconnects
-	Maplist       *maprotator.MapList // the maps for the frontend
 	MaxPlayers    int                 // total number
 	Message       message.Buffer      // incoming byte stream
 	MessageOut    message.Buffer      // outgoing byte stream

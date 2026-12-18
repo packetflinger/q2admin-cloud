@@ -215,16 +215,14 @@ func ParsePrint(fe *frontend.Frontend) {
 		fe.Log.Println("PRINT", stripped)
 		fe.ConsoleBroadcast(Font([]int{ColorBrightMagenta}, q2Text(stripped, ColorBrightMagenta)))
 
-		// change the map
-		fmt.Println(stripped)
+		// the map ended: move on in the server's maplist, if it has one
 		if stripped == "Timelimit hit." || stripped == "Fraglimit hit." {
-			if fe.Maplist != nil {
-				go func() {
-					next := fe.Maplist.Next()
-					time.Sleep(time.Second * 5)
-					ConsoleCommand(fe, fmt.Sprintf("gamemap %s", next.GetName()))
-				}()
-			}
+			go func() {
+				time.Sleep(maplistDelay)
+				if err := advanceMaplist(fe); err != nil {
+					fe.Log.Println("maplist:", err)
+				}
+			}()
 		}
 	case PRINT_MEDIUM:
 		ParseObituary(fe, stripped)

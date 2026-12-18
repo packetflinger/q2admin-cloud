@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/packetflinger/q2admind/database"
 )
@@ -285,5 +286,40 @@ func TestAdvanceMaplist(t *testing.T) {
 	}
 	if after, _ := serverMaplist(fe.ID); after.EntryID != before.EntryID {
 		t.Errorf("offline server moved from %d to %d", before.EntryID, after.EntryID)
+	}
+}
+
+func TestLimitHitAdvancesMaplist(t *testing.T) {
+	maplistTestSetup(t)
+	owner := "admin@example.com"
+	fe := connectedFrontend(t, owner)
+	fe.ID = 5
+	logged := &lockedBuffer{}
+	fe.Log = log.New(logged, "", 0)
+	id, _ := CreateMaplist(owner, "duel")
+	AddMaplistEntry(owner, id, MaplistEntry{Name: "q2dm1"})
+	SetServerMaplist(owner, fe.ID, id)
+	savedDelay := maplistDelay
+	maplistDelay = 0
+	t.Cleanup(func() { maplistDelay = savedDelay })
+
+	print := func(text string) {
+		fe.Mu.Lock() // as the connection loop holds it
+		parse(fe, []byte{CMDPrint, PRINT_HIGH}, []byte(text+"\n\x00"))
+		fe.Mu.Unlock()
+	}
+	print("Timelimit hit.")
+	deadline := time.Now().Add(2 * time.Second)
+	for !strings.Contains(logged.String(), "maplist: gamemap q2dm1") {
+		if time.Now().After(deadline) {
+			t.Fatalf("no map change after Timelimit hit., log:\n%s", logged.String())
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+
+	print("Timelimit was hit.") // anything else doesn't
+	time.Sleep(50 * time.Millisecond)
+	if n := strings.Count(logged.String(), "maplist: gamemap"); n != 1 {
+		t.Errorf("%d map changes, want 1", n)
 	}
 }

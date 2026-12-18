@@ -133,3 +133,55 @@ func TestMaplistPages(t *testing.T) {
 		t.Errorf("deleted maplist: status %d", code)
 	}
 }
+
+func TestServerMaplistSetting(t *testing.T) {
+	user := &pb.User{Email: "admin@example.com"}
+	up, _, theirs := statsTestSetup(t) // the server page loads stats
+	srv := httptest.NewServer(LoadWebsiteRoutes())
+	defer srv.Close()
+	client := signedInClient(t, srv, user)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	post := func(path string, form url.Values) *http.Response {
+		t.Helper()
+		res, err := client.PostForm(srv.URL+path, form)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res
+	}
+
+	id, _ := CreateMaplist(user.Email, "Weekend DM")
+	AddMaplistEntry(user.Email, id, MaplistEntry{Name: "q2dm1"})
+	res := post("/sv/fe1-uuid/fe1/maplist", url.Values{"maplist": {id}})
+	if res.Header.Get("Location") != "/sv/fe1-uuid/fe1?notice=listset#settings" {
+		t.Errorf("set redirected to %q", res.Header.Get("Location"))
+	}
+	ml, _ := MyMaplist(user.Email, id)
+	if st, _ := serverMaplist(up.ID); st.MaplistID != ml.ID {
+		t.Errorf("server maplist = %+v, want list %d", st, ml.ID)
+	}
+
+	res, err := client.Get(srv.URL + "/sv/fe1-uuid/fe1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	body, _ := io.ReadAll(res.Body)
+	res.Body.Close()
+	if !strings.Contains(string(body), `selected>Weekend DM (1 map)</option>`) || !strings.Contains(string(body), "Starts from the top") {
+		t.Errorf("settings tab doesn't show the server's maplist: status %d", res.StatusCode)
+	}
+
+	theirList, _ := CreateMaplist("other@example.com", "theirs")
+	if res := post("/sv/fe1-uuid/fe1/maplist", url.Values{"maplist": {theirList}}); res.StatusCode != http.StatusNotFound {
+		t.Errorf("using someone else's maplist: status %d", res.StatusCode)
+	}
+	if res := post("/sv/"+theirs.UUID+"/theirs/maplist", url.Values{"maplist": {id}}); res.StatusCode != http.StatusNotFound {
+		t.Errorf("setting someone else's server: status %d", res.StatusCode)
+	}
+
+	post("/sv/fe1-uuid/fe1/maplist", url.Values{"maplist": {""}})
+	if st, _ := serverMaplist(up.ID); st.MaplistID != 0 {
+		t.Errorf("maplist not removed: %+v", st)
+	}
+}

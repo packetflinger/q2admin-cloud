@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"maps"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
@@ -48,6 +49,10 @@ type ServerMaplist struct {
 	// maplistCvars order. Invalid when that cvar isn't overridden.
 	Saved [3]sql.NullString
 }
+
+// maplistDelay is how long after a map ends ("Timelimit hit.") the next map
+// is started, so players see the scores first.
+var maplistDelay = 5 * time.Second
 
 // maplistCvars are the cvars a maplist entry can override, in the order
 // their commands are sent.

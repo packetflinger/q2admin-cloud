@@ -25,6 +25,7 @@ type WebRoutes struct {
 	ServerChangeUUID string
 	ServerMap        string
 	ServerDelegates  string
+	ServerMaplist    string
 	Terms            string
 	Profile          string
 	PublicKey        string
@@ -83,6 +84,7 @@ func LoadWebsiteRoutes() *mux.Router {
 	Routes.ServerRemove = "/sv/{ServerUUID}/{ServerName}/delete"
 	Routes.ServerMap = "/sv/{ServerUUID}/{ServerName}/map"
 	Routes.ServerDelegates = "/sv/{ServerUUID}/{ServerName}/delegates"
+	Routes.ServerMaplist = "/sv/{ServerUUID}/{ServerName}/maplist"
 
 	Routes.ServerAdd = "/add-server"
 	Routes.ConnectedServers = "/api/GetConnectedServers"
@@ -144,6 +146,7 @@ func LoadWebsiteRoutes() *mux.Router {
 	r.HandleFunc(Routes.ServerChangeUUID, ChangeUUIDHandler).Methods("POST")
 	r.HandleFunc(Routes.ServerMap, ChangeMapHandler).Methods("POST")
 	r.HandleFunc(Routes.ServerDelegates, DelegateHandler).Methods("POST")
+	r.HandleFunc(Routes.ServerMaplist, ServerMaplistHandler).Methods("POST")
 	r.HandleFunc(Routes.PlayerView, PlayerViewHandler)
 	r.HandleFunc(Routes.PlayerAction, PlayerActionHandler).Methods("POST")
 	r.HandleFunc(Routes.ServerConsole, ServerConsoleHandler)

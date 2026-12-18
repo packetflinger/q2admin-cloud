@@ -131,6 +131,7 @@ type PageResponse struct {
 	Maplists      []*Maplist
 	Maplist       *Maplist
 	MaplistEdit   *MaplistEntry // the entry being edited on the maplist page
+	ServerMaplist *ServerMaplist // Frontend's maplist and place in it, for its settings
 	Group         *ServerGroup
 	Stats         *Stats
 	RuleHome      *RuleHome  // what the rule being shown belongs to
@@ -282,6 +283,8 @@ var notices = map[string]*Notice{
 	"mapadded":     {"success", "Map added to the end of the list."},
 	"mapsaved":     {"success", "Map saved."},
 	"mapremoved":   {"success", "Map removed."},
+	"listset":      {"success", "Maplist saved. It takes over when the current map ends."},
+	"listunset":    {"success", "Maplist removed. The server no longer changes maps."},
 }
 
 // frontendFor finds the frontend named in the URL and checks user may use it:
