@@ -1,0 +1,109 @@
+{{define "maplist"}}
+{{template "header" .}}
+{{$ml := .Maplist}}
+{{$action := printf "/maplists/%s/action" $ml.UUID}}
+{{$f := .Form}}
+{{$e := .MaplistEdit}}
+<div class="q2a-page-head">
+	<div class="min-w-0">
+		<nav aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="/maplists">Maplists</a></li><li class="breadcrumb-item active" aria-current="page">{{$ml.Name}}</li></ol></nav>
+		<h1 class="text-truncate">{{$ml.Name}} <span class="text-body-secondary fs-6">{{len $ml.Entries}} map{{if ne (len $ml.Entries) 1}}s{{end}}</span></h1>
+	</div>
+	<form method="post" action="{{$action}}" data-q2a-confirm="Delete the maplist {{$ml.Name}}? Servers using it stop changing maps.">
+		<button class="btn btn-sm btn-outline-danger" type="submit" name="action" value="delete"><i class="bi bi-trash me-1"></i>Delete maplist</button>
+	</form>
+</div>
+
+{{with .Notice}}<div class="alert alert-{{.Class}} alert-dismissible fade show" role="status">{{.Text}}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>{{end}}
+{{if .FormError}}<div class="alert alert-danger" role="alert">Not saved: {{.FormError}}</div>{{end}}
+
+<div class="row g-3">
+	<div class="col-12 col-xl-8">
+		<div class="q2a-panel" id="maps">
+			<div class="q2a-panel-head">Maps, in play order</div>
+			{{if $ml.Entries}}
+			<div class="table-responsive">
+				<table class="table table-hover align-middle mb-0">
+					<thead><tr><th class="ps-3" aria-label="Order"></th><th>Map</th><th class="d-none d-md-table-cell">Players</th><th class="d-none d-sm-table-cell">Fraglimit</th><th class="d-none d-sm-table-cell">Timelimit</th><th class="d-none d-lg-table-cell">dmflags</th><th></th></tr></thead>
+					<tbody data-q2a-sortable="/maplists/{{$ml.UUID}}/order">
+					{{range $i, $m := $ml.Entries}}
+						<tr draggable="true" data-entry="{{$m.ID}}" {{if and $e (eq $e.ID $m.ID)}}class="table-active"{{end}}>
+							<td class="ps-3 text-body-secondary text-nowrap q2a-drag" title="Drag to reorder"><i class="bi bi-grip-vertical"></i> <span data-q2a-position>{{inc $i}}</span></td>
+							<td class="q2a-mono fw-semibold">{{$m.Name}}</td>
+							<td class="d-none d-md-table-cell text-nowrap">{{if and $m.MinPlayers $m.MaxPlayers}}{{$m.MinPlayers}}&ndash;{{$m.MaxPlayers}}{{else if $m.MinPlayers}}{{$m.MinPlayers}} or more{{else if $m.MaxPlayers}}up to {{$m.MaxPlayers}}{{else}}<span class="text-body-secondary">any</span>{{end}}</td>
+							<td class="d-none d-sm-table-cell">{{if $m.Fraglimit}}{{$m.Fraglimit}}{{else}}<span class="text-body-secondary">server's</span>{{end}}</td>
+							<td class="d-none d-sm-table-cell text-nowrap">{{if $m.Timelimit}}{{$m.Timelimit}} min{{else}}<span class="text-body-secondary">server's</span>{{end}}</td>
+							<td class="d-none d-lg-table-cell q2a-mono">{{if $m.Flags}}{{$m.Flags}}{{else}}<span class="text-body-secondary">server's</span>{{end}}</td>
+							<td class="text-end text-nowrap">
+								<form class="d-inline" method="post" action="{{$action}}">
+									<input type="hidden" name="entry" value="{{$m.ID}}">
+									<button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="up" aria-label="Move {{$m.Name}} up" {{if eq $i 0}}disabled{{end}}><i class="bi bi-arrow-up"></i></button>
+									<button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="down" aria-label="Move {{$m.Name}} down" {{if eq (inc $i) (len $ml.Entries)}}disabled{{end}}><i class="bi bi-arrow-down"></i></button>
+									<a class="btn btn-sm btn-outline-secondary" href="/maplists/{{$ml.UUID}}?edit={{$m.ID}}#mapform" aria-label="Edit {{$m.Name}}"><i class="bi bi-pencil"></i></a>
+									<button class="btn btn-sm btn-outline-secondary" type="submit" name="action" value="remove" aria-label="Remove {{$m.Name}}"><i class="bi bi-x-lg"></i></button>
+								</form>
+							</td>
+						</tr>
+					{{end}}
+					</tbody>
+				</table>
+			</div>
+			<div class="q2a-panel-foot small text-body-secondary">Drag maps, or use the arrows, to change the order. When a map ends, the server moves to the next one that suits its player count, and starts over after the last.</div>
+			{{else}}<div class="q2a-empty">No maps yet. Add the first one.</div>{{end}}
+		</div>
+	</div>
+	<div class="col-12 col-xl-4">
+		<form class="q2a-panel" method="post" action="{{$action}}" id="mapform">
+			<div class="q2a-panel-head">{{if $e}}Edit {{$e.Name}}{{else}}Add a map{{end}}</div>
+			<div class="q2a-panel-body">
+				<div class="mb-3">
+					<label class="form-label" for="map">Map</label>
+					<input type="text" class="form-control q2a-mono" id="map" name="map" value="{{if $f}}{{$f.Get "map"}}{{else if $e}}{{$e.Name}}{{end}}" placeholder="q2dm1" maxlength="64" required autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="map-help">
+					<div class="form-text" id="map-help">The file name without .bsp.</div>
+				</div>
+				<p class="small text-body-secondary mb-2">Leave a number blank or 0 to use the server's own setting.</p>
+				<div class="row g-2 mb-2">
+					<div class="col-6">
+						<label class="form-label small" for="fraglimit">Fraglimit</label>
+						<input type="number" class="form-control" id="fraglimit" name="fraglimit" min="0" value="{{if $f}}{{$f.Get "fraglimit"}}{{else if $e}}{{if $e.Fraglimit}}{{$e.Fraglimit}}{{end}}{{end}}">
+					</div>
+					<div class="col-6">
+						<label class="form-label small" for="timelimit">Timelimit (minutes)</label>
+						<input type="number" class="form-control" id="timelimit" name="timelimit" min="0" value="{{if $f}}{{$f.Get "timelimit"}}{{else if $e}}{{if $e.Timelimit}}{{$e.Timelimit}}{{end}}{{end}}">
+					</div>
+					<div class="col-6">
+						<label class="form-label small" for="minplayers">Min players</label>
+						<input type="number" class="form-control" id="minplayers" name="min" min="0" value="{{if $f}}{{$f.Get "min"}}{{else if $e}}{{if $e.MinPlayers}}{{$e.MinPlayers}}{{end}}{{end}}">
+					</div>
+					<div class="col-6">
+						<label class="form-label small" for="maxplayers">Max players</label>
+						<input type="number" class="form-control" id="maxplayers" name="max" min="0" value="{{if $f}}{{$f.Get "max"}}{{else if $e}}{{if $e.MaxPlayers}}{{$e.MaxPlayers}}{{end}}{{end}}">
+					</div>
+				</div>
+				<label class="form-label small" for="flags">dmflags</label>
+				<input type="number" class="form-control q2a-mono" id="flags" name="flags" min="0" value="{{if $f}}{{$f.Get "flags"}}{{else if $e}}{{if $e.Flags}}{{$e.Flags}}{{end}}{{end}}" aria-describedby="flags-help">
+				<div class="form-text" id="flags-help">Maps outside the player limits are skipped. The server's own values come back after a map that changed them.</div>
+			</div>
+			<div class="q2a-panel-foot d-flex justify-content-end gap-2">
+				{{if $e}}
+				<input type="hidden" name="entry" value="{{$e.ID}}">
+				<a class="btn btn-outline-secondary" href="/maplists/{{$ml.UUID}}">Cancel</a>
+				<button class="btn btn-primary" type="submit" name="action" value="save">Save map</button>
+				{{else}}
+				<button class="btn btn-primary" type="submit" name="action" value="add">Add map</button>
+				{{end}}
+			</div>
+		</form>
+		<form class="q2a-panel mt-3" method="post" action="{{$action}}">
+			<div class="q2a-panel-head">Rename</div>
+			<div class="q2a-panel-body">
+				<label class="form-label visually-hidden" for="maplistname">Name</label>
+				<input type="text" class="form-control" id="maplistname" name="name" value="{{$ml.Name}}" maxlength="64" required>
+			</div>
+			<div class="q2a-panel-foot text-end"><button class="btn btn-primary" type="submit" name="action" value="rename">Rename</button></div>
+		</form>
+	</div>
+</div>
+<script src="/static/js/maplist.js" defer></script>
+{{template "footer" .}}
+{{end}}

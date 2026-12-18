@@ -32,6 +32,10 @@ type WebRoutes struct {
 	Group            string
 	GroupAction      string
 	GroupRuleAdd     string
+	Maplists         string
+	Maplist          string
+	MaplistAction    string
+	MaplistOrder     string
 	PlayerView       string
 	PlayerAction     string
 	ServerConsole    string
@@ -105,6 +109,10 @@ func LoadWebsiteRoutes() *mux.Router {
 	Routes.Group = "/groups/{group}"
 	Routes.GroupAction = "/groups/{group}/action"
 	Routes.GroupRuleAdd = "/groups/{group}/rules/add"
+	Routes.Maplists = "/maplists"
+	Routes.Maplist = "/maplists/{maplist}"
+	Routes.MaplistAction = "/maplists/{maplist}/action"
+	Routes.MaplistOrder = "/maplists/{maplist}/order"
 	Routes.Index = "/"
 
 	r := mux.NewRouter()
@@ -128,6 +136,10 @@ func LoadWebsiteRoutes() *mux.Router {
 	r.HandleFunc(Routes.Group, GroupViewHandler)
 	r.HandleFunc(Routes.GroupAction, GroupActionHandler).Methods("POST")
 	r.HandleFunc(Routes.GroupRuleAdd, GroupRuleAddHandler).Methods("GET", "POST")
+	r.HandleFunc(Routes.Maplists, MaplistsHandler).Methods("GET", "POST")
+	r.HandleFunc(Routes.Maplist, MaplistViewHandler)
+	r.HandleFunc(Routes.MaplistAction, MaplistActionHandler).Methods("POST")
+	r.HandleFunc(Routes.MaplistOrder, MaplistOrderHandler).Methods("POST")
 	r.HandleFunc(Routes.ServerEdit, WebEditServer).Methods("POST")
 	r.HandleFunc(Routes.ServerChangeUUID, ChangeUUIDHandler).Methods("POST")
 	r.HandleFunc(Routes.ServerMap, ChangeMapHandler).Methods("POST")

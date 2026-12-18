@@ -1,0 +1,48 @@
+{{define "maplists"}}
+{{template "header" .}}
+<div class="q2a-page-head">
+	<div>
+		<h1>Maplists</h1>
+		<div class="text-body-secondary small">Lists of maps for your servers to play in turn. Choose a server's maplist on its Settings tab.</div>
+	</div>
+</div>
+
+{{with .Notice}}<div class="alert alert-{{.Class}} alert-dismissible fade show" role="status">{{.Text}}<button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button></div>{{end}}
+
+<div class="row g-3">
+	<div class="col-12 col-xl-8">
+		<div class="q2a-panel">
+			{{if .Maplists}}
+			<div class="table-responsive">
+				<table class="table table-hover align-middle">
+					<thead><tr><th>Maplist</th><th class="text-end">Maps</th><th class="d-none d-md-table-cell">Plays</th></tr></thead>
+					<tbody>
+					{{range .Maplists}}
+						<tr>
+							<td><a href="/maplists/{{.UUID}}" class="fw-semibold text-decoration-none">{{.Name}}</a></td>
+							<td class="text-end">{{len .Entries}}</td>
+							<td class="d-none d-md-table-cell small q2a-mono">{{range $i, $e := .Entries}}{{if $i}}, {{end}}{{$e.Name}}{{else}}<span class="text-body-secondary">empty</span>{{end}}</td>
+						</tr>
+					{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{else}}
+			<div class="q2a-empty">No maplists yet. Create one to rotate maps on your servers.</div>
+			{{end}}
+		</div>
+	</div>
+	<div class="col-12 col-xl-4">
+		<form class="q2a-panel" method="post" action="/maplists">
+			<div class="q2a-panel-head">New maplist</div>
+			<div class="q2a-panel-body">
+				{{if .FormError}}<div class="alert alert-danger" role="alert">{{.FormError}}</div>{{end}}
+				<label class="form-label" for="maplistname">Name</label>
+				<input type="text" class="form-control" id="maplistname" name="name" value="{{.Form.Get "name"}}" placeholder="Weekend DM" maxlength="64" required>
+			</div>
+			<div class="q2a-panel-foot text-end"><button class="btn btn-primary" type="submit">Create maplist</button></div>
+		</form>
+	</div>
+</div>
+{{template "footer" .}}
+{{end}}

@@ -108,13 +108,17 @@ func MyMaplists(owner string) ([]*Maplist, error) {
 	return lists, nil
 }
 
+// errNoMaplist is returned for a maplist that doesn't exist or isn't the
+// user's.
+var errNoMaplist = errors.New("no such maplist")
+
 // MyMaplist returns owner's maplist with this UUID, with its entries.
 // Someone else's maplist is reported as not found.
 func MyMaplist(owner, id string) (*Maplist, error) {
 	ml := &Maplist{}
 	err := db.Handle.QueryRow("SELECT id, uuid, name FROM maplist WHERE uuid = ? AND owner = ?", id, owner).Scan(&ml.ID, &ml.UUID, &ml.Name)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, errors.New("no such maplist")
+		return nil, errNoMaplist
 	}
 	if err != nil {
 		return nil, fmt.Errorf("error selecting maplist: %v", err)

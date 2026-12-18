@@ -33,7 +33,7 @@ const (
 	// How long a website sign-in lasts, independent of the OAuth provider's
 	// access token (Google's expire after an hour).
 	SessionLength = 24 * time.Hour
-	AuthBypass = "" // for testing, skips auth
+	AuthBypass    = "" // for testing, skips auth
 )
 
 var (
@@ -80,6 +80,7 @@ var (
 		"signals":     signalList,
 		"displayName": DisplayName,
 		"inGroup":     func(g *ServerGroup, fe *frontend.Frontend) bool { return slices.Contains(g.Members, fe) },
+		"inc":         func(i int) int { return i + 1 },
 	}
 )
 
@@ -112,8 +113,9 @@ type PageResponse struct {
 	FrontendCount int
 	Frontend      *frontend.Frontend
 	NavHighlight  struct {
-		Servers string
-		Groups  string
+		Servers  string
+		Groups   string
+		Maplists string
 	}
 	AuthProviders []AuthProvider
 	SearchResults []frontend.SearchResult
@@ -126,6 +128,9 @@ type PageResponse struct {
 	ServerNames   map[string]string  // UUID -> name of the user's servers
 	KeyPair       *KeyPair           // just generated, for the keys page
 	Groups        []*ServerGroup
+	Maplists      []*Maplist
+	Maplist       *Maplist
+	MaplistEdit   *MaplistEntry // the entry being edited on the maplist page
 	Group         *ServerGroup
 	Stats         *Stats
 	RuleHome      *RuleHome  // what the rule being shown belongs to
@@ -271,6 +276,12 @@ var notices = map[string]*Notice{
 	"groupdeleted": {"success", "Group deleted, with its rules. Its servers weren't otherwise changed."},
 	"groupadd":     {"success", "Server added to the group."},
 	"groupremove":  {"success", "Server removed from the group."},
+	"listcreated":  {"success", "Maplist created. Add some maps to it."},
+	"listdeleted":  {"success", "Maplist deleted. Servers that used it no longer change maps."},
+	"listrenamed":  {"success", "Maplist renamed."},
+	"mapadded":     {"success", "Map added to the end of the list."},
+	"mapsaved":     {"success", "Map saved."},
+	"mapremoved":   {"success", "Map removed."},
 }
 
 // frontendFor finds the frontend named in the URL and checks user may use it:
