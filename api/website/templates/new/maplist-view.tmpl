@@ -24,16 +24,13 @@
 			{{if $ml.Entries}}
 			<div class="table-responsive">
 				<table class="table table-hover align-middle mb-0">
-					<thead><tr><th class="ps-3" aria-label="Order"></th><th>Map</th><th class="d-none d-md-table-cell">Players</th><th class="d-none d-sm-table-cell">Fraglimit</th><th class="d-none d-sm-table-cell">Timelimit</th><th class="d-none d-lg-table-cell">dmflags</th><th></th></tr></thead>
+					<thead><tr><th class="ps-3" aria-label="Order"></th><th>Map</th>{{template "maplist-entry-heads"}}<th></th></tr></thead>
 					<tbody data-q2a-sortable="/maplists/{{$ml.UUID}}/order">
 					{{range $i, $m := $ml.Entries}}
 						<tr draggable="true" data-entry="{{$m.ID}}" {{if and $e (eq $e.ID $m.ID)}}class="table-active"{{end}}>
 							<td class="ps-3 text-body-secondary text-nowrap q2a-drag" title="Drag to reorder"><i class="bi bi-grip-vertical"></i> <span data-q2a-position>{{inc $i}}</span></td>
 							<td class="q2a-mono fw-semibold">{{$m.Name}}</td>
-							<td class="d-none d-md-table-cell text-nowrap">{{if and $m.MinPlayers $m.MaxPlayers}}{{$m.MinPlayers}}&ndash;{{$m.MaxPlayers}}{{else if $m.MinPlayers}}{{$m.MinPlayers}} or more{{else if $m.MaxPlayers}}up to {{$m.MaxPlayers}}{{else}}<span class="text-body-secondary">any</span>{{end}}</td>
-							<td class="d-none d-sm-table-cell">{{if $m.Fraglimit}}{{$m.Fraglimit}}{{else}}<span class="text-body-secondary">server's</span>{{end}}</td>
-							<td class="d-none d-sm-table-cell text-nowrap">{{if $m.Timelimit}}{{$m.Timelimit}} min{{else}}<span class="text-body-secondary">server's</span>{{end}}</td>
-							<td class="d-none d-lg-table-cell q2a-mono">{{if $m.Flags}}{{$m.Flags}}{{else}}<span class="text-body-secondary">server's</span>{{end}}</td>
+							{{template "maplist-entry-cells" $m}}
 							<td class="text-end text-nowrap">
 								<form class="d-inline" method="post" action="{{$action}}">
 									<input type="hidden" name="entry" value="{{$m.ID}}">

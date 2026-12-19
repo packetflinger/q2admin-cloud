@@ -2,6 +2,7 @@ package backend
 
 import (
 	"io"
+	"log"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -228,5 +229,68 @@ func TestImportMaps(t *testing.T) {
 	}
 	if got := entryNames(t, "other@example.com", theirs); len(got) != 0 {
 		t.Errorf("imported into someone else's maplist: %v", got)
+	}
+}
+
+func TestServerMaplistTab(t *testing.T) {
+	user := &pb.User{Email: "admin@example.com"}
+	up, _, theirs := statsTestSetup(t)
+	up.Log = log.New(io.Discard, "", 0)
+	srv := httptest.NewServer(LoadWebsiteRoutes())
+	defer srv.Close()
+	client := signedInClient(t, srv, user)
+	page := func(path string) string {
+		t.Helper()
+		res, err := client.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer res.Body.Close()
+		body, _ := io.ReadAll(res.Body)
+		if res.StatusCode != http.StatusOK {
+			t.Fatalf("%s: status %d", path, res.StatusCode)
+		}
+		return string(body)
+	}
+	const tab, marked = `data-bs-target="#maps"`, `aria-current="true"`
+
+	if strings.Contains(page("/sv/fe1-uuid/fe1"), tab) {
+		t.Error("maplist tab shown without a maplist")
+	}
+
+	id, _ := CreateMaplist(user.Email, "duel")
+	for _, m := range []string{"q2dm1", "q2dm2", "q2dm1"} { // repeats are told apart
+		AddMaplistEntry(user.Email, id, MaplistEntry{Name: m})
+	}
+	SetServerMaplist(user.Email, up.ID, id)
+	body := page("/sv/fe1-uuid/fe1")
+	if !strings.Contains(body, tab) || !strings.Contains(body, "No map from this list") || strings.Contains(body, marked) {
+		t.Error("before the first map change: want the tab with nothing highlighted")
+	}
+
+	if err := advanceMaplist(up); err != nil {
+		t.Fatal(err)
+	}
+	up.CurrentMap = "q2dm1"
+	body = page("/sv/fe1-uuid/fe1")
+	if strings.Count(body, marked) != 1 || !strings.Contains(body, ">playing</span>") {
+		t.Error("the current map isn't the one row highlighted as playing")
+	}
+	up.CurrentMap = "q2dm8" // changed by hand
+	if body = page("/sv/fe1-uuid/fe1"); !strings.Contains(body, ">last played</span>") || strings.Contains(body, ">playing</span>") {
+		t.Error("a map that isn't running is shown as playing")
+	}
+
+	SetServerMaplist(user.Email, up.ID, "")
+	if strings.Contains(page("/sv/fe1-uuid/fe1"), tab) {
+		t.Error("maplist tab still shown after removing the maplist")
+	}
+
+	// a delegate sees the owner's maplist but gets no edit link
+	theirList, _ := CreateMaplist(theirs.Owner, "theirs")
+	SetServerMaplist(theirs.Owner, theirs.ID, theirList)
+	theirs.Delegates = []string{user.Email}
+	if body = page("/sv/theirs-uuid/theirs"); !strings.Contains(body, tab) || strings.Contains(body, "Edit maplist") {
+		t.Error("delegate: want the tab without an edit link")
 	}
 }

@@ -1,0 +1,9 @@
+{{/* a maplist entry's player limits and overrides, as table cells, and their headings */}}
+{{define "maplist-entry-heads"}}<th class="d-none d-md-table-cell">Players</th><th class="d-none d-sm-table-cell">Fraglimit</th><th class="d-none d-sm-table-cell">Timelimit</th><th class="d-none d-lg-table-cell">dmflags</th>{{end}}
+
+{{define "maplist-entry-cells"}}
+<td class="d-none d-md-table-cell text-nowrap">{{if and .MinPlayers .MaxPlayers}}{{.MinPlayers}}&ndash;{{.MaxPlayers}}{{else if .MinPlayers}}{{.MinPlayers}} or more{{else if .MaxPlayers}}up to {{.MaxPlayers}}{{else}}<span class="text-body-secondary">any</span>{{end}}</td>
+<td class="d-none d-sm-table-cell">{{if .Fraglimit}}{{.Fraglimit}}{{else}}<span class="text-body-secondary">server's</span>{{end}}</td>
+<td class="d-none d-sm-table-cell text-nowrap">{{if .Timelimit}}{{.Timelimit}} min{{else}}<span class="text-body-secondary">server's</span>{{end}}</td>
+<td class="d-none d-lg-table-cell q2a-mono">{{if .Flags}}{{.Flags}}{{else}}<span class="text-body-secondary">server's</span>{{end}}</td>
+{{end}}

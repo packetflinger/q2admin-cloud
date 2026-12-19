@@ -105,7 +105,11 @@ func renderServerView(w http.ResponseWriter, user *pb.User, fe *frontend.Fronten
 		if data.Maplists, err = MyMaplists(user.GetEmail()); err != nil {
 			log.Println(err)
 		}
-		if data.ServerMaplist, err = serverMaplist(feID); err != nil {
+	}
+	if data.ServerMaplist, err = serverMaplist(feID); err != nil {
+		log.Println(err)
+	} else if data.ServerMaplist.MaplistID != 0 { // for the maplist tab
+		if data.Maplist, err = maplistByID(data.ServerMaplist.MaplistID); err != nil {
 			log.Println(err)
 		}
 	}

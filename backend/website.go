@@ -205,13 +205,14 @@ func (s *Backend) RunHTTPServer(ip string, port int, creds []*pb.OAuth, secret [
 }
 
 // parsePage loads a page template along with the shared header, footer,
-// stats widgets, rules table and template functions, from the files built
+// stats widgets, rules table, maplist cells and template functions, from the files built
 // into the binary.
 func parsePage(file string) (*template.Template, error) {
 	return template.New(file).Funcs(funcMap).ParseFS(website.Files,
 		"templates/new/common-header.tmpl",
 		"templates/new/common-stats.tmpl",
 		"templates/new/common-rules.tmpl",
+		"templates/new/common-maplist.tmpl",
 		"templates/new/"+file,
 		"templates/new/common-footer.tmpl",
 	)

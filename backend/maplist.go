@@ -135,6 +135,20 @@ func MyMaplist(owner, id string) (*Maplist, error) {
 	return ml, nil
 }
 
+// maplistByID returns any user's maplist. It's for showing a server's
+// maplist to the people who can see that server.
+func maplistByID(id int64) (*Maplist, error) {
+	ml := &Maplist{ID: id}
+	err := db.Handle.QueryRow("SELECT uuid, name FROM maplist WHERE id = ?", id).Scan(&ml.UUID, &ml.Name)
+	if err != nil {
+		return nil, fmt.Errorf("error selecting maplist %d: %v", id, err)
+	}
+	if ml.Entries, err = maplistEntries(id); err != nil {
+		return nil, err
+	}
+	return ml, nil
+}
+
 // maplistEntries returns a maplist's entries in play order.
 func maplistEntries(listID int64) ([]MaplistEntry, error) {
 	rows, err := db.Handle.Query(`

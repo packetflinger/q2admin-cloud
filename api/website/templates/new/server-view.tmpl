@@ -35,6 +35,7 @@
 	<li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#overview" type="button" role="tab" aria-controls="overview" aria-selected="true">Overview</button></li>
 	<li class="nav-item" role="presentation"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#players" type="button" role="tab" aria-controls="players" aria-selected="false">Players {{if $up}}<span class="badge text-bg-secondary">{{online $fe}}</span>{{end}}</button></li>
 	<li class="nav-item" role="presentation"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#rules" type="button" role="tab" aria-controls="rules" aria-selected="false">Rules <span class="badge text-bg-secondary">{{len $fe.Rules}}</span></button></li>
+	{{with .Maplist}}<li class="nav-item" role="presentation"><button class="nav-link text-nowrap" data-bs-toggle="tab" data-bs-target="#maps" type="button" role="tab" aria-controls="maps" aria-selected="false">Maplist <span class="badge text-bg-secondary">{{len .Entries}}</span></button></li>{{end}}
 	<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#stats" type="button" role="tab" aria-controls="stats" aria-selected="false">Stats</button></li>
 	{{if .CanEdit}}<li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#settings" type="button" role="tab" aria-controls="settings" aria-selected="false">Settings</button></li>{{end}}
 </ul>
@@ -195,6 +196,37 @@
 			{{else}}<div class="q2a-empty">No rules apply to this server.</div>{{end}}
 		</div>
 	</div>
+
+	<!-- Maplist: only when the server has one -->
+	{{with .Maplist}}
+	{{$current := $.ServerMaplist.EntryID}}
+	<div class="tab-pane fade" id="maps" role="tabpanel" tabindex="0">
+		<div class="q2a-panel">
+			<div class="q2a-panel-head">
+				<span>{{.Name}}</span>
+				{{if $.CanEdit}}<a class="btn btn-sm btn-outline-secondary" href="/maplists/{{.UUID}}">Edit maplist</a>{{end}}
+			</div>
+			{{if .Entries}}
+			<div class="table-responsive">
+				<table class="table table-hover align-middle">
+					<thead><tr><th>#</th><th>Map</th>{{template "maplist-entry-heads"}}</tr></thead>
+					<tbody>
+					{{range $i, $m := .Entries}}
+					{{$here := eq $m.ID $current}}
+						<tr {{if $here}}class="table-active" aria-current="true"{{end}}>
+							<td class="text-body-secondary">{{inc $i}}</td>
+							<td class="text-nowrap"><span class="q2a-mono fw-semibold">{{$m.Name}}</span>{{if $here}} {{if and $up (eq $fe.CurrentMap $m.Name)}}<span class="badge text-bg-success">playing</span>{{else}}<span class="badge text-bg-secondary" title="The last map started from this list. The server isn't playing it now.">last played</span>{{end}}{{end}}</td>
+							{{template "maplist-entry-cells" $m}}
+						</tr>
+					{{end}}
+					</tbody>
+				</table>
+			</div>
+			{{else}}<div class="q2a-empty">This maplist has no maps yet.</div>{{end}}
+			{{if and .Entries (not $current)}}<div class="q2a-panel-foot small text-body-secondary">No map from this list has been started yet. It starts from the top when the current map ends.</div>{{end}}
+		</div>
+	</div>
+	{{end}}
 
 	<!-- Stats -->
 	<div class="tab-pane fade" id="stats" role="tabpanel" tabindex="0">
