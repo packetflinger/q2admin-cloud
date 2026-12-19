@@ -22,7 +22,7 @@
 						<tr>
 							<td><a href="/maplists/{{.UUID}}" class="fw-semibold text-decoration-none">{{.Name}}</a></td>
 							<td class="text-end">{{len .Entries}}</td>
-							<td class="d-none d-md-table-cell small q2a-mono">{{range $i, $e := .Entries}}{{if $i}}, {{end}}{{$e.Name}}{{else}}<span class="text-body-secondary">empty</span>{{end}}</td>
+							<td class="d-none d-md-table-cell small q2a-mono">{{range $i, $e := .Entries}}{{if eq $i 10}}...{{break}}{{end}}{{if $i}}, {{end}}{{$e.Name}}{{else}}<span class="text-body-secondary">empty</span>{{end}}</td>
 						</tr>
 					{{end}}
 					</tbody>

@@ -252,6 +252,16 @@ func TestServerMaplistTab(t *testing.T) {
 		}
 		return string(body)
 	}
+	// just the tab's content: other tabs mark things as current or playing too
+	pane := func() string {
+		t.Helper()
+		_, rest, _ := strings.Cut(page("/sv/fe1-uuid/fe1"), `id="maps"`)
+		maps, _, found := strings.Cut(rest, `id="stats"`)
+		if !found {
+			t.Fatal("no maplist tab content")
+		}
+		return maps
+	}
 	const tab, marked = `data-bs-target="#maps"`, `aria-current="true"`
 
 	if strings.Contains(page("/sv/fe1-uuid/fe1"), tab) {
@@ -263,8 +273,11 @@ func TestServerMaplistTab(t *testing.T) {
 		AddMaplistEntry(user.Email, id, MaplistEntry{Name: m})
 	}
 	SetServerMaplist(user.Email, up.ID, id)
-	body := page("/sv/fe1-uuid/fe1")
-	if !strings.Contains(body, tab) || !strings.Contains(body, "No map from this list") || strings.Contains(body, marked) {
+	if !strings.Contains(page("/sv/fe1-uuid/fe1"), tab) {
+		t.Error("no maplist tab with a maplist")
+	}
+	body := pane()
+	if !strings.Contains(body, "No map from this list") || strings.Contains(body, marked) {
 		t.Error("before the first map change: want the tab with nothing highlighted")
 	}
 
@@ -272,12 +285,12 @@ func TestServerMaplistTab(t *testing.T) {
 		t.Fatal(err)
 	}
 	up.CurrentMap = "q2dm1"
-	body = page("/sv/fe1-uuid/fe1")
+	body = pane()
 	if strings.Count(body, marked) != 1 || !strings.Contains(body, ">playing</span>") {
 		t.Error("the current map isn't the one row highlighted as playing")
 	}
 	up.CurrentMap = "q2dm8" // changed by hand
-	if body = page("/sv/fe1-uuid/fe1"); !strings.Contains(body, ">last played</span>") || strings.Contains(body, ">playing</span>") {
+	if body = pane(); !strings.Contains(body, ">last played</span>") || strings.Contains(body, ">playing</span>") {
 		t.Error("a map that isn't running is shown as playing")
 	}
 
@@ -292,5 +305,26 @@ func TestServerMaplistTab(t *testing.T) {
 	theirs.Delegates = []string{user.Email}
 	if body = page("/sv/theirs-uuid/theirs"); !strings.Contains(body, tab) || strings.Contains(body, "Edit maplist") {
 		t.Error("delegate: want the tab without an edit link")
+	}
+}
+
+func TestMaplistsShowTenNames(t *testing.T) {
+	var ten, eleven []MaplistEntry
+	for i := range 11 {
+		e := MaplistEntry{Name: "map" + strconv.Itoa(i+1)}
+		if i < 10 {
+			ten = append(ten, e)
+		}
+		eleven = append(eleven, e)
+	}
+	names := "map1, map2, map3, map4, map5, map6, map7, map8, map9, map10"
+	for _, tc := range []struct {
+		entries []MaplistEntry
+		want    string
+	}{{ten, names + "</td>"}, {eleven, names + "...</td>"}} {
+		page := renderPage(t, "maplists.tmpl", "maplists", PageResponse{Maplists: []*Maplist{{Name: "duel", Entries: tc.entries}}})
+		if !strings.Contains(page, tc.want) {
+			t.Errorf("%d maps: page doesn't contain %q", len(tc.entries), tc.want)
+		}
 	}
 }
