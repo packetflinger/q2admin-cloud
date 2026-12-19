@@ -1,5 +1,6 @@
 {{define "maplists"}}
 {{template "header" .}}
+{{$importing := eq (.Form.Get "action") "import"}}
 <div class="q2a-page-head">
 	<div>
 		<h1>Maplists</h1>
@@ -36,12 +37,30 @@
 		<form class="q2a-panel" method="post" action="/maplists">
 			<div class="q2a-panel-head">New maplist</div>
 			<div class="q2a-panel-body">
-				{{if .FormError}}<div class="alert alert-danger" role="alert">{{.FormError}}</div>{{end}}
+				{{if and .FormError (not $importing)}}<div class="alert alert-danger" role="alert">{{.FormError}}</div>{{end}}
 				<label class="form-label" for="maplistname">Name</label>
 				<input type="text" class="form-control" id="maplistname" name="name" value="{{.Form.Get "name"}}" placeholder="Weekend DM" maxlength="64" required>
 			</div>
 			<div class="q2a-panel-foot text-end"><button class="btn btn-primary" type="submit">Create maplist</button></div>
 		</form>
+		{{if .Maplists}}
+		<form class="q2a-panel mt-3" method="post" action="/maplists">
+			<div class="q2a-panel-head">Import maps</div>
+			<div class="q2a-panel-body">
+				{{if and .FormError $importing}}<div class="alert alert-danger text-break" role="alert">{{.FormError}}</div>{{end}}
+				<div class="mb-3">
+					<label class="form-label" for="importlist">Add to</label>
+					<select class="form-select" id="importlist" name="maplist" required>
+						{{range .Maplists}}<option value="{{.UUID}}" {{if eq .UUID ($.Form.Get "maplist")}}selected{{end}}>{{.Name}}</option>{{end}}
+					</select>
+				</div>
+				<label class="form-label" for="importmaps">Map names</label>
+				<textarea class="form-control q2a-mono" id="importmaps" name="maps" rows="8" required placeholder="q2dm1, q2dm2, q2dm3" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="importmaps-help">{{.Form.Get "maps"}}</textarea>
+				<div class="form-text" id="importmaps-help">Separated by commas or new lines. They're added to the end of the list and use the server's own settings.</div>
+			</div>
+			<div class="q2a-panel-foot text-end"><button class="btn btn-primary" type="submit" name="action" value="import">Import maps</button></div>
+		</form>
+		{{end}}
 	</div>
 </div>
 {{template "footer" .}}

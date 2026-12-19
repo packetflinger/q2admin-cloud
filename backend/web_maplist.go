@@ -2,6 +2,7 @@ package backend
 
 import (
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"net/url"
@@ -12,7 +13,8 @@ import (
 	pb "github.com/packetflinger/q2admind/proto"
 )
 
-// MaplistsHandler lists the user's maplists (GET) or creates one (POST).
+// MaplistsHandler lists the user's maplists (GET), or creates one or imports
+// maps into one (POST, action=import).
 func MaplistsHandler(w http.ResponseWriter, r *http.Request) {
 	user, err := GetSessionUser(r)
 	if err != nil {
@@ -23,9 +25,23 @@ func MaplistsHandler(w http.ResponseWriter, r *http.Request) {
 	data.Head.Title = "Maplists | CloudAdmin"
 	data.NavHighlight.Maplists = "active"
 	if r.Method == http.MethodPost {
-		id, err := CreateMaplist(user.GetEmail(), r.PostFormValue("name"))
+		var id, result string
+		var err error
+		if r.PostFormValue("action") == "import" {
+			var n int
+			id = r.PostFormValue("maplist")
+			n, err = ImportMaps(user.GetEmail(), id, r.PostFormValue("maps"))
+			result = fmt.Sprintf("?imported=%d", n)
+		} else {
+			id, err = CreateMaplist(user.GetEmail(), r.PostFormValue("name"))
+			result = "?notice=listcreated"
+		}
+		if errors.Is(err, errNoMaplist) {
+			http.NotFound(w, r)
+			return
+		}
 		if err == nil {
-			http.Redirect(w, r, "/maplists/"+id+"?notice=listcreated", http.StatusSeeOther)
+			http.Redirect(w, r, "/maplists/"+id+result, http.StatusSeeOther)
 			return
 		}
 		data.FormError, data.Form = err.Error(), r.PostForm
@@ -47,7 +63,11 @@ func MaplistViewHandler(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	q := r.URL.Query()
-	showMaplist(w, r, user, notices[q.Get("notice")], "", nil, q.Get("edit"))
+	notice := notices[q.Get("notice")]
+	if n, err := strconv.Atoi(q.Get("imported")); err == nil { // a count only, so nothing user-supplied is shown
+		notice = &Notice{"success", fmt.Sprintf("Imported %d map(s) to the end of the list.", n)}
+	}
+	showMaplist(w, r, user, notice, "", nil, q.Get("edit"))
 }
 
 // showMaplist renders the maplist page, with a rejected form's error and
@@ -166,7 +186,7 @@ func MaplistOrderHandler(w http.ResponseWriter, r *http.Request) {
 
 // entryFromForm reads a maplist entry from the map form. Blank numbers are 0.
 func entryFromForm(r *http.Request) (MaplistEntry, error) {
-	e := MaplistEntry{Name: strings.TrimSuffix(strings.TrimSpace(r.PostFormValue("map")), ".bsp")}
+	e := MaplistEntry{Name: cleanMapName(r.PostFormValue("map"))}
 	for field, dst := range map[string]*int{
 		"flags": &e.Flags, "min": &e.MinPlayers, "max": &e.MaxPlayers,
 		"fraglimit": &e.Fraglimit, "timelimit": &e.Timelimit,

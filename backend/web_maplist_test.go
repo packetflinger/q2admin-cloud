@@ -185,3 +185,48 @@ func TestServerMaplistSetting(t *testing.T) {
 		t.Errorf("maplist not removed: %+v", st)
 	}
 }
+
+func TestImportMaps(t *testing.T) {
+	user := &pb.User{Email: "admin@example.com"}
+	groupTestSetup(t, user.Email)
+	srv := httptest.NewServer(LoadWebsiteRoutes())
+	defer srv.Close()
+	client := signedInClient(t, srv, user)
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	id, _ := CreateMaplist(user.Email, "duel")
+	theirs, _ := CreateMaplist("other@example.com", "theirs")
+	AddMaplistEntry(user.Email, id, MaplistEntry{Name: "q2dm8"})
+	want := []string{"q2dm8"}
+
+	for _, tc := range []struct {
+		list, maps string
+		status     int
+		shows      string   // on the page
+		added      []string // to id
+	}{
+		{id, "q2dm1, q2dm2.bsp\r\nq2dm3,\r\n\r\n q2dm1 \n", http.StatusSeeOther, "", []string{"q2dm1", "q2dm2", "q2dm3", "q2dm1"}},
+		{id, "q2dm4\nq2dm5;quit", http.StatusOK, "q2dm5;quit", nil}, // all or nothing
+		{id, " ,\n", http.StatusOK, "enter at least one map name", nil},
+		{theirs, "q2dm1", http.StatusNotFound, "", nil},
+	} {
+		res, err := client.PostForm(srv.URL+"/maplists", url.Values{"action": {"import"}, "maplist": {tc.list}, "maps": {tc.maps}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if res.StatusCode != tc.status || !strings.Contains(string(body), tc.shows) {
+			t.Errorf("import %q: status %d, want %d showing %q", tc.maps, res.StatusCode, tc.status, tc.shows)
+		}
+		if tc.status == http.StatusSeeOther && res.Header.Get("Location") != "/maplists/"+id+"?imported=4" {
+			t.Errorf("import redirected to %q", res.Header.Get("Location"))
+		}
+		want = append(want, tc.added...)
+		if got := entryNames(t, user.Email, id); !slices.Equal(got, want) {
+			t.Errorf("after importing %q: %v, want %v", tc.maps, got, want)
+		}
+	}
+	if got := entryNames(t, "other@example.com", theirs); len(got) != 0 {
+		t.Errorf("imported into someone else's maplist: %v", got)
+	}
+}

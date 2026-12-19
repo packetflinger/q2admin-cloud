@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -209,21 +210,66 @@ func DeleteMaplist(owner, id string) error {
 
 // AddMaplistEntry adds e to the end of one of owner's maplists.
 func AddMaplistEntry(owner, id string, e MaplistEntry) error {
-	if err := validMaplistEntry(e); err != nil {
-		return err
+	return addMaplistEntries(owner, id, []MaplistEntry{e})
+}
+
+// ImportMaps adds the maps named in text, separated by commas or newlines, to
+// the end of one of owner's maplists with no overrides or player limits. It
+// returns how many it added: all of them, or none if any name is invalid.
+func ImportMaps(owner, id, text string) (int, error) {
+	var entries []MaplistEntry
+	var bad []string
+	for _, name := range strings.FieldsFunc(text, func(r rune) bool { return r == ',' || r == '\n' || r == '\r' }) {
+		name = cleanMapName(name)
+		if name == "" {
+			continue
+		}
+		if !mapNameRE.MatchString(name) {
+			bad = append(bad, strconv.Quote(name))
+		}
+		entries = append(entries, MaplistEntry{Name: name})
+	}
+	if len(bad) > 0 {
+		return 0, fmt.Errorf("nothing was imported, these aren't valid map names: %s", strings.Join(bad, ", "))
+	}
+	if len(entries) == 0 {
+		return 0, errors.New("enter at least one map name")
+	}
+	return len(entries), addMaplistEntries(owner, id, entries)
+}
+
+// cleanMapName trims spaces and a .bsp extension from a typed map name.
+func cleanMapName(name string) string {
+	return strings.TrimSuffix(strings.TrimSpace(name), ".bsp")
+}
+
+// addMaplistEntries adds entries to the end of one of owner's maplists, all
+// or none.
+func addMaplistEntries(owner, id string, entries []MaplistEntry) error {
+	for _, e := range entries {
+		if err := validMaplistEntry(e); err != nil {
+			return err
+		}
 	}
 	ml, err := MyMaplist(owner, id)
 	if err != nil {
 		return err
 	}
-	_, err = db.Handle.Exec(`
-		INSERT INTO maplist_entry (maplist_id, position, name, flags, min_players, max_players, fraglimit, timelimit)
-		VALUES (?, (SELECT COALESCE(MAX(position), -1) + 1 FROM maplist_entry WHERE maplist_id = ?), ?, ?, ?, ?, ?, ?)`,
-		ml.ID, ml.ID, e.Name, e.Flags, e.MinPlayers, e.MaxPlayers, e.Fraglimit, e.Timelimit)
+	tx, err := db.Handle.Begin()
 	if err != nil {
-		return fmt.Errorf("error adding map: %v", err)
+		return err
 	}
-	return nil
+	defer tx.Rollback()
+	for _, e := range entries {
+		_, err = tx.Exec(`
+			INSERT INTO maplist_entry (maplist_id, position, name, flags, min_players, max_players, fraglimit, timelimit)
+			VALUES (?, (SELECT COALESCE(MAX(position), -1) + 1 FROM maplist_entry WHERE maplist_id = ?), ?, ?, ?, ?, ?, ?)`,
+			ml.ID, ml.ID, e.Name, e.Flags, e.MinPlayers, e.MaxPlayers, e.Fraglimit, e.Timelimit)
+		if err != nil {
+			return fmt.Errorf("error adding map: %v", err)
+		}
+	}
+	return tx.Commit()
 }
 
 // UpdateMaplistEntry saves changes to entry e.ID of one of owner's maplists.
