@@ -3,7 +3,6 @@ package backend
 import (
 	"context"
 	"fmt"
-	"log"
 	"net/http"
 	"net/url"
 	"strings"
@@ -35,7 +34,7 @@ func (c *LLMConfig) Ask(ctx context.Context, prompt string) (string, error) {
 		return nil
 	})
 	if err != nil {
-		log.Fatal(err)
+		return "", fmt.Errorf("error asking the llm: %v", err)
 	}
 	return strings.Join(responses, " "), nil
 }

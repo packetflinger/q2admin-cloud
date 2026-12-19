@@ -2,37 +2,24 @@ package backend
 
 import (
 	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 )
 
 func TestLlmAsk(t *testing.T) {
-	c := LLMConfig{
-		// Model:  "tinyllama:1.1b",
-		Model:  "deepseek-r1:80b",
-		URL:    "http://srv2.joereid.com:11434",
-		Stream: false,
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintln(w, `{"response":"happy birthday","done":true}`)
+	}))
+	c := LLMConfig{URL: srv.URL}
+	answer, err := c.Ask(context.Background(), "what should I write in my mom's birthday card?")
+	if err != nil || answer != "happy birthday" {
+		t.Errorf("Ask = %q, %v", answer, err)
 	}
 
-	tests := []struct {
-		name   string
-		prompt string
-		config LLMConfig
-	}{
-		{
-			name:   "test1",
-			prompt: "what should I write in my mom's birthday card?",
-			config: c,
-		},
-	}
-
-	ctx := context.Background()
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			answer, err := tc.config.Ask(ctx, tc.prompt)
-			if err != nil {
-				t.Error(err)
-			}
-			t.Error(answer)
-		})
+	srv.Close() // unreachable: an error, not the end of the program
+	if _, err := c.Ask(context.Background(), "hello?"); err == nil {
+		t.Error("no error from an unreachable server")
 	}
 }

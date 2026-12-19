@@ -30,7 +30,10 @@ func signalMsg(client, event, signal int, signalName string, points, score, thre
 func signalFrontend(t *testing.T) (*frontend.Frontend, func() []string) {
 	t.Helper()
 	fe, _, _ := groupTestSetup(t, "admin@example.com")
-	fe.Data = &db
+	// its own copy: a connecting player's rules are checked a second later in
+	// the background, when the test may be over and db reset
+	data := db
+	fe.Data = &data
 	fe.MaxPlayers = 4
 	fe.Players = make([]frontend.Player, 4)
 	ch := make(chan frontend.ConsoleLine, 100)
