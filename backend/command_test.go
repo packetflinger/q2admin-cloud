@@ -96,6 +96,30 @@ func TestConsoleCommandEchoesSay(t *testing.T) {
 	}
 }
 
+func TestConsoleSayAll(t *testing.T) {
+	for _, tc := range []struct{ cmd, says string }{
+		{"sayall Hi There", "Hi There"},
+		{`SayAll "quoted text"`, "quoted text"},
+		{"sayall", ""},
+		{"sayall  ", ""},
+		{`sayall ""`, ""},
+	} {
+		fe := &frontend.Frontend{}
+		watch := make(chan frontend.ConsoleLine, 4)
+		fe.AddTerminal(&watch, 0)
+		ConsoleCommand(fe, tc.cmd)
+
+		want := &frontend.Frontend{}
+		SayEveryone(want, PRINT_CHAT, tc.says) // sends nothing for ""
+		if !bytes.Equal(fe.MessageOut.Data, want.MessageOut.Data) {
+			t.Errorf("ConsoleCommand(%q) sent %q, want %q", tc.cmd, fe.MessageOut.Data, want.MessageOut.Data)
+		}
+		if usage := len(watch) == 1; usage != (tc.says == "") {
+			t.Errorf("ConsoleCommand(%q): usage shown = %v", tc.cmd, usage)
+		}
+	}
+}
+
 func TestConsoleStatus(t *testing.T) {
 	conn, _ := net.Pipe()
 	defer conn.Close()

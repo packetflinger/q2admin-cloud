@@ -151,6 +151,9 @@ func KickPlayer(cl *frontend.Frontend, p *frontend.Player, msg string) {
 // For those the console watchers get our own version instead:
 //   - "say" is echoed as the "console: <text>" chat line players get
 //   - "status" isn't sent at all; the watchers get the SSH status report
+//
+// "sayall <text>" is ours, not the engine's: it prints text to every player as
+// chat, without the "console: " that "say" puts in front.
 func ConsoleCommand(cl *frontend.Frontend, cmd string) {
 	if cl == nil || cmd == "" {
 		return
@@ -166,15 +169,27 @@ func ConsoleCommand(cl *frontend.Frontend, cmd string) {
 		cl.ConsoleBroadcast(strings.Trim(out.String(), "\n"))
 		return
 	}
-	if name == "say" && text != "" {
-		// like the engine, drop one pair of quotes around the text
-		if len(text) > 1 && strings.HasPrefix(text, `"`) && strings.HasSuffix(text, `"`) {
-			text = text[1 : len(text)-1]
+	if name == "sayall" {
+		if text = unquote(strings.TrimSpace(text)); text == "" {
+			cl.ConsoleBroadcast("usage: sayall <message to say to everyone>")
+			return
 		}
-		cl.ConsoleBroadcast(Font([]int{ColorGreen, WeightBold}, "console: "+text))
+		SayEveryone(cl, PRINT_CHAT, text)
+		return
+	}
+	if name == "say" && text != "" {
+		cl.ConsoleBroadcast(Font([]int{ColorGreen, WeightBold}, "console: "+unquote(text)))
 	}
 	(&cl.MessageOut).WriteByte(SCMDCommand)
 	(&cl.MessageOut).WriteString(cmd + "\n")
+}
+
+// unquote drops one pair of quotes around a command's text, like the engine.
+func unquote(text string) string {
+	if len(text) > 1 && strings.HasPrefix(text, `"`) && strings.HasSuffix(text, `"`) {
+		return text[1 : len(text)-1]
+	}
+	return text
 }
 
 // LowerCommandName lowercases a console command's first word, leaving its
