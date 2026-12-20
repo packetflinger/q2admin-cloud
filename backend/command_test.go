@@ -114,17 +114,24 @@ func TestConsoleSayAll(t *testing.T) {
 		if !bytes.Equal(fe.MessageOut.Data, want.MessageOut.Data) {
 			t.Errorf("ConsoleCommand(%q) sent %q, want %q", tc.cmd, fe.MessageOut.Data, want.MessageOut.Data)
 		}
-		if usage := len(watch) == 1; usage != (tc.says == "") {
-			t.Errorf("ConsoleCommand(%q): usage shown = %v", tc.cmd, usage)
+		shows := "usage: sayall <message to say to everyone>"
+		if tc.says != "" {
+			shows = Font([]int{ColorGreen, WeightBold}, tc.says) // like chat
+		}
+		if len(watch) != 1 {
+			t.Fatalf("ConsoleCommand(%q) showed %d lines, want 1", tc.cmd, len(watch))
+		}
+		if got := (<-watch).Text; got != shows {
+			t.Errorf("ConsoleCommand(%q) showed %q, want %q", tc.cmd, got, shows)
 		}
 	}
 }
 
 func TestConsoleSayPlayer(t *testing.T) {
 	for _, tc := range []struct{ cmd, says, shows string }{
-		{"sayplayer 1 Hi There", "Hi There", ""},
-		{`SayPlayer  1  "quoted text"`, "quoted text", ""},
-		{"sayplayer 1 2 left", "2 left", ""},
+		{"sayplayer 1 Hi There", "Hi There", "\033[32;1mHi There\033[m"}, // like chat
+		{`SayPlayer  1  "quoted text"`, "quoted text", "\033[32;1mquoted text\033[m"},
+		{"sayplayer 1 2 left", "2 left", "\033[32;1m2 left\033[m"},
 		{"sayplayer", "", "usage"},
 		{"sayplayer 1", "", "usage"},
 		{"sayplayer bob hi", "", "usage"},
@@ -142,11 +149,10 @@ func TestConsoleSayPlayer(t *testing.T) {
 		if !bytes.Equal(fe.MessageOut.Data, want.MessageOut.Data) {
 			t.Errorf("ConsoleCommand(%q) sent %q, want %q", tc.cmd, fe.MessageOut.Data, want.MessageOut.Data)
 		}
-		shown := ""
-		if len(watch) > 0 {
-			shown = (<-watch).Text
+		if len(watch) != 1 {
+			t.Fatalf("ConsoleCommand(%q) showed %d lines, want 1", tc.cmd, len(watch))
 		}
-		if (shown == "") != (tc.shows == "") || !strings.Contains(shown, tc.shows) {
+		if shown := (<-watch).Text; !strings.Contains(shown, tc.shows) {
 			t.Errorf("ConsoleCommand(%q) showed %q, want %q", tc.cmd, shown, tc.shows)
 		}
 	}

@@ -154,13 +154,17 @@ func KickPlayer(cl *frontend.Frontend, p *frontend.Player, msg string) {
 //
 // "sayall <text>" and "sayplayer <player number> <text>" are ours, not the
 // engine's: they print text as chat to every player or just one, without the
-// "console: " that "say" puts in front.
+// "console: " that "say" puts in front. q2admin doesn't send those prints back,
+// so they are echoed to the watchers here too.
 func ConsoleCommand(cl *frontend.Frontend, cmd string) {
 	if cl == nil || cmd == "" {
 		return
 	}
 	cmd = LowerCommandName(strings.TrimSuffix(cmd, "\n"))
 	name, text, _ := strings.Cut(cmd, " ")
+	echoChat := func(s string) { // in the color of players' chat (see ParsePrint)
+		cl.ConsoleBroadcast(Font([]int{ColorGreen, WeightBold}, s))
+	}
 	if name == "status" {
 		var out bytes.Buffer
 		if err := statusTmpl.Execute(&out, cl); err != nil {
@@ -176,6 +180,7 @@ func ConsoleCommand(cl *frontend.Frontend, cmd string) {
 			return
 		}
 		SayEveryone(cl, PRINT_CHAT, text)
+		echoChat(text)
 		return
 	}
 	if name == "sayplayer" {
@@ -191,10 +196,11 @@ func ConsoleCommand(cl *frontend.Frontend, cmd string) {
 			return
 		}
 		SayPlayer(cl, p, PRINT_CHAT, text)
+		echoChat(text)
 		return
 	}
 	if name == "say" && text != "" {
-		cl.ConsoleBroadcast(Font([]int{ColorGreen, WeightBold}, "console: "+unquote(text)))
+		echoChat("console: " + unquote(text))
 	}
 	(&cl.MessageOut).WriteByte(SCMDCommand)
 	(&cl.MessageOut).WriteString(cmd + "\n")
