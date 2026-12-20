@@ -120,6 +120,38 @@ func TestConsoleSayAll(t *testing.T) {
 	}
 }
 
+func TestConsoleSayPlayer(t *testing.T) {
+	for _, tc := range []struct{ cmd, says, shows string }{
+		{"sayplayer 1 Hi There", "Hi There", ""},
+		{`SayPlayer  1  "quoted text"`, "quoted text", ""},
+		{"sayplayer 1 2 left", "2 left", ""},
+		{"sayplayer", "", "usage"},
+		{"sayplayer 1", "", "usage"},
+		{"sayplayer bob hi", "", "usage"},
+		{"sayplayer 0 hi", "", "no player 0"}, // empty slot
+		{"sayplayer 9 hi", "", "no player 9"},
+		{"sayplayer -1 hi", "", "no player -1"},
+	} {
+		fe := &frontend.Frontend{Players: []frontend.Player{{}, {ClientID: 1, ConnectTime: 1}}}
+		watch := make(chan frontend.ConsoleLine, 4)
+		fe.AddTerminal(&watch, 0)
+		ConsoleCommand(fe, tc.cmd)
+
+		want := &frontend.Frontend{}
+		SayPlayer(want, &fe.Players[1], PRINT_CHAT, tc.says) // sends nothing for ""
+		if !bytes.Equal(fe.MessageOut.Data, want.MessageOut.Data) {
+			t.Errorf("ConsoleCommand(%q) sent %q, want %q", tc.cmd, fe.MessageOut.Data, want.MessageOut.Data)
+		}
+		shown := ""
+		if len(watch) > 0 {
+			shown = (<-watch).Text
+		}
+		if (shown == "") != (tc.shows == "") || !strings.Contains(shown, tc.shows) {
+			t.Errorf("ConsoleCommand(%q) showed %q, want %q", tc.cmd, shown, tc.shows)
+		}
+	}
+}
+
 func TestConsoleStatus(t *testing.T) {
 	conn, _ := net.Pipe()
 	defer conn.Close()

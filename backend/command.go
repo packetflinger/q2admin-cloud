@@ -152,8 +152,9 @@ func KickPlayer(cl *frontend.Frontend, p *frontend.Player, msg string) {
 //   - "say" is echoed as the "console: <text>" chat line players get
 //   - "status" isn't sent at all; the watchers get the SSH status report
 //
-// "sayall <text>" is ours, not the engine's: it prints text to every player as
-// chat, without the "console: " that "say" puts in front.
+// "sayall <text>" and "sayplayer <player number> <text>" are ours, not the
+// engine's: they print text as chat to every player or just one, without the
+// "console: " that "say" puts in front.
 func ConsoleCommand(cl *frontend.Frontend, cmd string) {
 	if cl == nil || cmd == "" {
 		return
@@ -175,6 +176,21 @@ func ConsoleCommand(cl *frontend.Frontend, cmd string) {
 			return
 		}
 		SayEveryone(cl, PRINT_CHAT, text)
+		return
+	}
+	if name == "sayplayer" {
+		num, text, _ := strings.Cut(strings.TrimSpace(text), " ")
+		id, err := strconv.Atoi(num)
+		if text = unquote(strings.TrimSpace(text)); err != nil || text == "" {
+			cl.ConsoleBroadcast("usage: sayplayer <player_number> <message to say to that player>")
+			return
+		}
+		p, err := cl.FindPlayer(id)
+		if err != nil {
+			cl.ConsoleBroadcast(fmt.Sprintf("sayplayer: no player %d on this server", id))
+			return
+		}
+		SayPlayer(cl, p, PRINT_CHAT, text)
 		return
 	}
 	if name == "say" && text != "" {
