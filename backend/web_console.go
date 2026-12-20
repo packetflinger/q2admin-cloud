@@ -159,8 +159,9 @@ func ConsoleCommandHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "the server is offline", http.StatusConflict)
 		return
 	}
-	fe.ConsoleBroadcast(fmt.Sprintf("[%s] > %s", DisplayName(user), cmd)) // other watchers see it too, before its output
-	ConsoleCommand(fe, cmd)
+	who := DisplayName(user)
+	fe.ConsoleBroadcast(fmt.Sprintf("[%s] > %s", who, cmd)) // other watchers see it too, before its output
+	ConsoleCommand(fe, cmd, who)
 	SendMessages(fe)
 	fe.Log.Printf("web console [%s]: %s\n", user.GetEmail(), cmd)
 	w.WriteHeader(http.StatusNoContent)

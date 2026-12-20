@@ -181,7 +181,7 @@ func SendGroupCommand(owner, name, cmd, who string) (sent, offline int, err erro
 		fe.Mu.Lock()
 		if fe.Connected && fe.Trusted {
 			fe.ConsoleBroadcast(fmt.Sprintf("[%s via group %s] > %s", who, name, cmd)) // before its output
-			ConsoleCommand(fe, cmd)
+			ConsoleCommand(fe, cmd, who)
 			SendMessages(fe)
 			fe.Log.Printf("group %s [%s]: %s\n", name, owner, cmd) // the full email, for the record
 			sent++

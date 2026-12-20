@@ -211,7 +211,8 @@ func (ss *sshSession) cmdRcon(c CmdArgs) {
 		ss.term.Println("Usage: rcon <command>")
 		return
 	}
-	ConsoleCommand(ss.active, c.args)
+	u, _ := User(ss.s.User()) // nil just leaves the name blank
+	ConsoleCommand(ss.active, c.args, DisplayName(u))
 }
 
 func (ss *sshSession) cmdStatus() {

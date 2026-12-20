@@ -507,7 +507,7 @@ func advanceMaplist(fe *frontend.Frontend) error {
 	if up {
 		fe.ConsoleBroadcast(Font([]int{ColorBrightCyan}, "maplist: next map "+next.Name))
 		for _, c := range cmds {
-			ConsoleCommand(fe, c)
+			ConsoleCommand(fe, c, "")
 		}
 		SendMessages(fe)
 		fe.Log.Printf("maplist: %s\n", strings.Join(cmds, "; "))

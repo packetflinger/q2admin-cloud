@@ -155,8 +155,11 @@ func KickPlayer(cl *frontend.Frontend, p *frontend.Player, msg string) {
 // "sayall <text>" and "sayplayer <player number> <text>" are ours, not the
 // engine's: they print text as chat to every player or just one, without the
 // "console: " that "say" puts in front. q2admin doesn't send those prints back,
-// so they are echoed to the watchers here too.
-func ConsoleCommand(cl *frontend.Frontend, cmd string) {
+// so they are echoed to the watchers here too, sayplayer's as
+// "(<who> > <player>) <text>".
+//
+// who is the display name of the user who typed cmd, "" if nobody did.
+func ConsoleCommand(cl *frontend.Frontend, cmd, who string) {
 	if cl == nil || cmd == "" {
 		return
 	}
@@ -196,7 +199,7 @@ func ConsoleCommand(cl *frontend.Frontend, cmd string) {
 			return
 		}
 		SayPlayer(cl, p, PRINT_CHAT, text)
-		echoChat(text)
+		echoChat(fmt.Sprintf("(%s > %s) %s", who, playerLink(cl, p, q2Text(p.Name, ColorGreen), 0), text))
 		return
 	}
 	if name == "say" && text != "" {

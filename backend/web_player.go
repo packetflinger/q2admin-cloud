@@ -117,7 +117,7 @@ func PlayerActionHandler(w http.ResponseWriter, r *http.Request) {
 			notice = "badinput"
 			break
 		}
-		ConsoleCommand(fe, "addblackhole "+ip.String())
+		ConsoleCommand(fe, "addblackhole "+ip.String(), "")
 		notice = "blackholed"
 	case "mute":
 		if secsErr != nil || secs < 0 || secs > 86400 {

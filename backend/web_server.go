@@ -212,7 +212,7 @@ func ChangeMapHandler(w http.ResponseWriter, r *http.Request) {
 	case !(fe.Connected && fe.Trusted):
 		notice = "offline"
 	default:
-		ConsoleCommand(fe, "gamemap "+mapname)
+		ConsoleCommand(fe, "gamemap "+mapname, "")
 		SendMessages(fe)
 	}
 	http.Redirect(w, r, path.Join("/sv", fe.UUID, fe.Name)+"?notice="+notice, http.StatusSeeOther)
