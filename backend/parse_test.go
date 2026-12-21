@@ -15,7 +15,7 @@ func TestPlayerUpdateIgnoresProxyCheckName(t *testing.T) {
 	fe := &frontend.Frontend{MaxPlayers: 1}
 	fe.Players = []frontend.Player{{ClientID: 0, ConnectTime: 1, Name: "alpha", UserInfoHash: crypto.MD5Hash(userinfo("alpha"))}}
 	update := func(name string) {
-		fe.Message = message.NewBuffer(append([]byte{0}, append([]byte(userinfo(name)), 0)...))
+		fe.Message = message.NewBuffer(append([]byte{0, 0, 0}, append([]byte(userinfo(name)), 0)...)) // slot, ping
 		ParsePlayerUpdate(fe)
 	}
 
@@ -39,10 +39,10 @@ func TestPlayerUpdateKeepsIP(t *testing.T) {
 	fe := &frontend.Frontend{MaxPlayers: 1}
 	fe.Players = []frontend.Player{{ClientID: 0, ConnectTime: 1, Name: "alpha", IP: "192.0.2.1", Port: 27901,
 		UserinfoMap: frontend.UserinfoMap(`\name\alpha\ip\192.0.2.1:27901`)}}
-	fe.Message = message.NewBuffer(append([]byte{0}, append([]byte(`\name\bravo\skin\male/grunt`), 0, 0)...))
+	fe.Message = message.NewBuffer(append([]byte{0, 44, 1}, append([]byte(`\name\bravo\skin\male/grunt`), 0, 0)...)) // slot, ping 300
 	ParsePlayerUpdate(fe)
 	p := fe.Players[0]
-	if p.Name != "bravo" || p.UserinfoMap["ip"] != "192.0.2.1" || p.UserinfoMap["port"] != "27901" || p.IP != "192.0.2.1" {
+	if p.Name != "bravo" || p.Ping != 300 || p.UserinfoMap["ip"] != "192.0.2.1" || p.UserinfoMap["port"] != "27901" || p.IP != "192.0.2.1" {
 		t.Errorf("after an update without ip: name %q, userinfo ip %q port %q, IP %q", p.Name, p.UserinfoMap["ip"], p.UserinfoMap["port"], p.IP)
 	}
 }

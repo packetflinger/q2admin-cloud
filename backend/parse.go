@@ -416,6 +416,7 @@ func ParsePlayer(fe *frontend.Frontend) *frontend.Player {
 	}
 	msg := &fe.Message
 	clientnum := msg.ReadByte()
+	ping := uint16(msg.ReadShort()) // q2admin sends 0-65535, ReadShort is signed
 	userinfo := msg.ReadString()
 	clientVersion := msg.ReadString()
 
@@ -446,6 +447,7 @@ func ParsePlayer(fe *frontend.Frontend) *frontend.Player {
 		Cookie:       info["cl_cookie"],
 		Frontend:     fe,
 		Version:      clientVersion,
+		Ping:         int(ping),
 		Hostname:     info["ip"], // PTR resolved later
 
 	}
@@ -494,6 +496,7 @@ func ParsePlayerUpdate(fe *frontend.Frontend) {
 	}
 	msg := &fe.Message
 	clientnum := msg.ReadByte()
+	ping := uint16(msg.ReadShort()) // q2admin sends 0-65535, ReadShort is signed
 	userinfo := msg.ReadString()
 	// Always read this, even if it's unused, or the rest of the frame would
 	// be parsed from the wrong place.
@@ -509,6 +512,7 @@ func ParsePlayerUpdate(fe *frontend.Frontend) {
 		return
 	}
 
+	player.Ping = int(ping)
 	// q2admin learns the version after the join message, so it can arrive here
 	if clientVersion != "" {
 		player.Version = clientVersion

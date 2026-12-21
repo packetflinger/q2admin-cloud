@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS "player" (
 	"cookie"	TEXT,
 	"version"	TEXT,
 	"userinfo"	TEXT,
+	"ping"		INTEGER DEFAULT 0,
 	"time"		INTEGER,
 	PRIMARY KEY("id" AUTOINCREMENT)
 );`
@@ -260,6 +261,7 @@ CREATE TABLE IF NOT EXISTS "frontend_maplist" (
 // they're opened.
 var columnAdditions = []struct{ table, column, decl string }{
 	{"rule", "description", "TEXT"},
+	{"player", "ping", "INTEGER DEFAULT 0"}, // milliseconds when they joined
 	{"rule", "vpn", "INTEGER DEFAULT 0"},
 	{"config", "auth_file", "TEXT DEFAULT 'config/oauth.pb'"}, // OAuth sign-in providers
 	{"config", "api_secret", "TEXT DEFAULT ''"},

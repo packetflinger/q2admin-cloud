@@ -44,10 +44,10 @@ Invites Used:  {{ .Invites.UseCount }}
 Teleports:     {{ .TeleportCount }}
 
 {{ if online . -}}
-num score name            vpn address
---- ----- --------------- --- ------------------------------
+num score ping name            vpn address
+--- ----- ---- --------------- --- ------------------------------
 {{ range .Players }}{{ if .ConnectTime -}}
-{{ printf "%3d" .ClientID }} {{ printf "%5d" .Frags }} {{ printf "%-15s" (q2 .Name) }}  {{ .VPN | checkMark | red }}  {{ .IP }}
+{{ printf "%3d" .ClientID }} {{ printf "%5d" .Frags }} {{ printf "%4d" .Ping }} {{ printf "%-15s" (q2 .Name) }}  {{ .VPN | checkMark | red }}  {{ .IP }}
 {{ end }}{{ end -}}
 {{ else -}}
 No UDP clients

@@ -494,11 +494,11 @@ func (fe *Frontend) AddPlayer(pl *Player) error {
 		return fmt.Errorf("error adding player to db: null player")
 	}
 	qry := `
-		INSERT INTO player (server, name, ip, hostname, vpn, cookie, version, userinfo, time) 
-		VALUES (?,?,?,?,?,?,?,?,?)`
+		INSERT INTO player (server, name, ip, hostname, vpn, cookie, version, userinfo, ping, time)
+		VALUES (?,?,?,?,?,?,?,?,?,?)`
 	res, err := fe.Data.Handle.Exec(
 		qry, pl.Frontend.Name, pl.Name, pl.IP, pl.Hostname, pl.VPN,
-		pl.Cookie, pl.Version, pl.Userinfo, time.Now().Unix(),
+		pl.Cookie, pl.Version, pl.Userinfo, pl.Ping, time.Now().Unix(),
 	)
 	if err != nil {
 		return fmt.Errorf("error inserting player %s[%s]: %v", pl.Name, pl.IP, err)

@@ -168,9 +168,9 @@ func TestConsoleStatus(t *testing.T) {
 	defer conn.Close()
 	fe := &frontend.Frontend{IPAddress: "100.64.1.2", Port: 27910, Connection: &conn, CurrentMap: "q2dm1"}
 	fe.Players = []frontend.Player{
-		{ClientID: 0, ConnectTime: 1, Name: "alpha", IP: "192.0.2.1", Frags: 12},
+		{ClientID: 0, ConnectTime: 1, Name: "alpha", IP: "192.0.2.1", Frags: 12, Ping: 38},
 		{ClientID: 1}, // empty slot
-		{ClientID: 2, ConnectTime: 1, Name: "bravo", IP: "192.0.2.2", Frags: 3},
+		{ClientID: 2, ConnectTime: 1, Name: "bravo", IP: "192.0.2.2", Frags: 3, Ping: 312},
 	}
 	watch := make(chan frontend.ConsoleLine, 4)
 	fe.AddTerminal(&watch, 0)
@@ -187,7 +187,7 @@ func TestConsoleStatus(t *testing.T) {
 	}
 
 	out := status()
-	for _, want := range []string{"q2dm1", "  0    12 alpha", "192.0.2.1\n", "  2     3 bravo", "192.0.2.2"} {
+	for _, want := range []string{"q2dm1", "  0    12   38 alpha", "192.0.2.1\n", "  2     3  312 bravo", "192.0.2.2"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("status is missing %q:\n%s", want, out)
 		}

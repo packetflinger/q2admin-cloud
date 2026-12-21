@@ -114,10 +114,11 @@ func TestSignalsBeforeConnect(t *testing.T) {
 	var m message.Buffer
 	m.WriteByte(CMDConnect)
 	m.WriteByte(2)
+	m.WriteShort(45) // ping
 	m.WriteString(`\name\alpha\ip\192.0.2.7:27901`)
 	m.WriteString("q2pro")
 	parse(fe, m.Data)
-	if p := fe.Players[2]; p.ConnectTime == 0 || p.SignalScore != 40 || p.Signals["vpn-detected"] != 40 {
+	if p := fe.Players[2]; p.ConnectTime == 0 || p.Ping != 45 || p.SignalScore != 40 || p.Signals["vpn-detected"] != 40 {
 		t.Errorf("after connecting: %+v", p)
 	}
 

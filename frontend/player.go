@@ -32,6 +32,7 @@ type Player struct {
 	LastTeleportList int64 // viewing the big list of destinations
 	Muted            bool  // is this player muted?
 	Name             string
+	Ping             int // milliseconds, when q2admin last sent the player
 	Port             int
 	Rules            []*pb.Rule     // rules that match this player
 	Signals          map[string]int // q2admin signals matching now: name -> points
