@@ -3,6 +3,7 @@
 package backend
 
 import (
+	"database/sql"
 	"fmt"
 	"log"
 	"net"
@@ -33,7 +34,15 @@ func PlayerViewHandler(w http.ResponseWriter, r *http.Request) {
 	if id, err := strconv.Atoi(mux.Vars(r)["ClientNum"]); err == nil {
 		fe.Mu.Lock()
 		data.Player, _ = fe.FindPlayer(id) // nil renders "not connected"
+		var name string
+		var row int64
+		if data.Player != nil {
+			name, row = data.Player.Name, data.Player.Database_ID
+		}
 		fe.Mu.Unlock()
+		if name != "" {
+			data.UsualPing = usualPing(fe.Name, name, row)
+		}
 	}
 	data.Head.Title = "Player | CloudAdmin"
 	tmpl, err := parsePage("player-view.tmpl")
@@ -44,6 +53,30 @@ func PlayerViewHandler(w http.ResponseWriter, r *http.Request) {
 	if err := executeLocked(w, tmpl, "player-view", data, fe); err != nil {
 		log.Println(err)
 	}
+}
+
+// PingHistory is a name's average ping over its recent joins to a server.
+type PingHistory struct {
+	Ms    int
+	Joins int // how many joins the average is over, 0 for none
+}
+
+// usualPing averages the pings of the last 20 joins to server by players
+// called name, leaving out the join in row exclude (the current one). A ping
+// well above the usual can be someone else using the name. Joins from before
+// pings were recorded (ping 0) don't count.
+func usualPing(server, name string, exclude int64) PingHistory {
+	var h PingHistory
+	var avg sql.NullFloat64
+	err := db.Handle.QueryRow(`SELECT AVG(ping), COUNT(*) FROM (
+		SELECT ping FROM player WHERE server = ? AND name = ? AND ping > 0 AND id != ?
+		ORDER BY id DESC LIMIT 20)`, server, name, exclude).Scan(&avg, &h.Joins)
+	if err != nil {
+		log.Println("usual ping:", err)
+		return PingHistory{}
+	}
+	h.Ms = int(avg.Float64 + 0.5)
+	return h
 }
 
 // PlayerActionHandler messages, kicks, mutes or stifles a connected player.

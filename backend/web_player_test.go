@@ -71,3 +71,31 @@ func TestPlayerViewUnknownAddress(t *testing.T) {
 		t.Error("an unknown address should show as -")
 	}
 }
+
+func TestUsualPing(t *testing.T) {
+	groupTestSetup(t, "admin@example.com") // a fresh database
+	for _, r := range []struct {
+		server, name string
+		ping         int
+	}{
+		{"fe1", "alpha", 30}, {"fe1", "alpha", 41}, {"fe1", "alpha", 0}, // 0: before pings were recorded
+		{"fe1", "bravo", 200}, {"fe2", "alpha", 300}, {"fe1", "alpha", 150}, // the last is the current join
+	} {
+		if _, err := db.Handle.Exec("INSERT INTO player (server, name, ping, time) VALUES (?, ?, ?, 1)", r.server, r.name, r.ping); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if got, want := usualPing("fe1", "alpha", 6), (PingHistory{Ms: 36, Joins: 2}); got != want {
+		t.Errorf("usualPing = %+v, want %+v", got, want)
+	}
+	if got := usualPing("fe1", "charlie", 0); got.Joins != 0 {
+		t.Errorf("a name with no joins got %+v", got)
+	}
+
+	data := samplePage()
+	data.Player.Ping = 150
+	data.UsualPing = PingHistory{Ms: 36, Joins: 2}
+	if out := renderPage(t, "player-view.tmpl", "player-view", data); !strings.Contains(out, "150 ms <span class=\"text-body-secondary\">(usually 36 ms over 2 joins)</span>") {
+		t.Error("the player page doesn't show the ping and its usual")
+	}
+}

@@ -140,6 +140,7 @@ type PageResponse struct {
 	Rule          *pb.Rule   // the rule to view/edit
 	Rules         []*pb.Rule // a list of rules (srv level)
 	Player        *frontend.Player
+	UsualPing     PingHistory // Player's name's recent pings, for the player page
 	RecentPlayer  *RecentPlayerPage // one player's visits, for /recent-players
 	Signals       []SignalEvent     // the server page's latest signals
 	SignalLimit   int               // how many signals the server page lists
