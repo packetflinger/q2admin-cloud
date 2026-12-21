@@ -96,7 +96,7 @@ func WebsiteAPIGetConnectedServers(w http.ResponseWriter, r *http.Request) {
 	for _, s := range be.Frontends() {
 		s.Mu.Lock()
 		if s.Connected {
-			srv := ActiveServer{UUID: s.UUID, Name: s.Name, Playercount: len(s.Players)}
+			srv := ActiveServer{UUID: s.UUID, Name: s.Name, Playercount: playersOnline(s)}
 			activeservers = append(activeservers, srv)
 		}
 		s.Mu.Unlock()

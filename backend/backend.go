@@ -961,6 +961,9 @@ func Startup(databaseFile string, foreground bool) {
 		be.Logf(LogLevelInfo, "%s\n", err)
 	}
 	be.Logf(LogLevelInfo, "Loaded %s\n", english.Plural(len(be.users), "user", ""))
+	if err := loadIgnoredPlayers(); err != nil {
+		be.Logf(LogLevelInfo, "%s\n", err)
+	}
 
 	be.frontends, err = be.LoadFrontends()
 	if err != nil {

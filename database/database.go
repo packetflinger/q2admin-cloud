@@ -105,6 +105,9 @@ func Open(filename string) (Database, error) {
 	if _, err := db.Exec(maplistSchema); err != nil {
 		return database, fmt.Errorf("error creating maplist tables: %v", err)
 	}
+	if _, err := db.Exec(ignoreSchema); err != nil {
+		return database, fmt.Errorf("error creating player ignore table: %v", err)
+	}
 	for _, c := range columnAdditions {
 		if err := addColumnIfMissing(db, c.table, c.column, c.decl); err != nil {
 			return database, err
@@ -113,6 +116,15 @@ func Open(filename string) (Database, error) {
 	database.Handle = db
 	return database, nil
 }
+
+// ignoreSchema holds each user's player ignore list: names (spectator bots,
+// say) not counted as players on the servers they own.
+const ignoreSchema = `
+CREATE TABLE IF NOT EXISTS "player_ignore" (
+	"owner"	TEXT NOT NULL,
+	"name"	TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS "player_ignore_owner" ON "player_ignore" ("owner");`
 
 // groupSchema holds user-defined groups of servers (a frontend can be in any
 // number of groups; names are unique per owner) and the users each frontend's

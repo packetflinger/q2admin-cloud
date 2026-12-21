@@ -185,7 +185,10 @@ func loadStats(fes []*frontend.Frontend, key string, perPlayer bool) (*Stats, er
 	st.Weapons = pie(weapons)
 
 	// player.server holds the frontend name; a player is a name+IP pair
-	players := "FROM player AS p JOIN frontend AS f ON f.name = p.server WHERE p.time >= ? AND f.id IN " + in
+	// leaving out names on the servers' owners' ignore lists
+	ignore, ignoreArgs := ignoreFilter(fes)
+	args = append(args, ignoreArgs...)
+	players := "FROM player AS p JOIN frontend AS f ON f.name = p.server WHERE p.time >= ? AND f.id IN " + in + ignore
 	rows, err = db.Handle.Query("SELECT COALESCE(NULLIF(p.version, ''), 'unknown'), COUNT(DISTINCT p.name || '\\' || p.ip) "+players+" GROUP BY 1", args...)
 	if err != nil {
 		return nil, fmt.Errorf("reading client versions: %v", err)
@@ -207,7 +210,7 @@ func loadStats(fes []*frontend.Frontend, key string, perPlayer bool) (*Stats, er
 	if err != nil {
 		return nil, fmt.Errorf("counting players: %v", err)
 	}
-	ended := "FROM player AS p JOIN frontend AS f ON f.name = p.server JOIN player_stat AS s ON s.player = p.id WHERE p.time >= ? AND f.id IN " + in
+	ended := "FROM player AS p JOIN frontend AS f ON f.name = p.server JOIN player_stat AS s ON s.player = p.id WHERE p.time >= ? AND f.id IN " + in + ignore
 	if err := db.Handle.QueryRow("SELECT CAST(COALESCE(AVG(s.play_time), 0) AS INTEGER) "+ended, args...).Scan(&st.AvgSession); err != nil {
 		return nil, fmt.Errorf("averaging sessions: %v", err)
 	}
@@ -247,7 +250,7 @@ func loadSessions(fes []*frontend.Frontend, start int64, name string, limit int,
 		fe.Mu.Lock()
 		ids = append(ids, fe.ID)
 		for _, p := range fe.Players {
-			if p.ConnectTime > 0 && (name == "" || p.Name == name) {
+			if p.ConnectTime > 0 && (name == "" || p.Name == name) && !isIgnored(fe.Owner, p.Name) {
 				out = append(out, Session{Name: p.Name, Server: fe.Name, IP: p.IP, Hostname: p.Hostname, Start: p.ConnectTime,
 					Duration: now - p.ConnectTime, Frags: p.Frags, Deaths: p.Deaths, KDR: frontend.KDR(p.Frags, p.Deaths), Online: true})
 			}
@@ -256,8 +259,9 @@ func loadSessions(fes []*frontend.Frontend, start int64, name string, limit int,
 	}
 
 	// player.server holds the frontend name
-	from := "FROM player AS p JOIN frontend AS f ON f.name = p.server JOIN player_stat AS s ON s.player = p.id WHERE p.time >= ? AND f.id IN " + sqlIn(len(ids))
-	args := append([]any{start}, ids...)
+	ignore, ignoreArgs := ignoreFilter(fes)
+	from := "FROM player AS p JOIN frontend AS f ON f.name = p.server JOIN player_stat AS s ON s.player = p.id WHERE p.time >= ? AND f.id IN " + sqlIn(len(ids)) + ignore
+	args := append(append([]any{start}, ids...), ignoreArgs...)
 	if name != "" {
 		from += " AND p.name = ?"
 		args = append(args, name)

@@ -50,7 +50,7 @@ func SetUserName(u *pb.User, name string) error {
 }
 
 // ProfileHandler shows the signed-in user's account details (GET), or sets
-// their name (POST).
+// their name or player ignore list (POST).
 func ProfileHandler(w http.ResponseWriter, r *http.Request) {
 	user, err := GetSessionUser(r)
 	if err != nil {
@@ -59,13 +59,21 @@ func ProfileHandler(w http.ResponseWriter, r *http.Request) {
 	}
 	data := PageResponse{SessionUser: user, Notice: notices[r.URL.Query().Get("notice")]}
 	if r.Method == http.MethodPost {
-		if err := SetUserName(user, r.PostFormValue("name")); err != nil {
+		var err error
+		notice := "namesaved"
+		if r.ParseForm(); r.PostForm.Has("ignore") {
+			err, notice = SetIgnoredPlayers(user.GetEmail(), r.PostFormValue("ignore")), "ignoresaved"
+		} else {
+			err = SetUserName(user, r.PostFormValue("name"))
+		}
+		if err != nil {
 			data.FormError, data.Form = err.Error(), r.PostForm
 		} else {
-			http.Redirect(w, r, "/me?notice=namesaved", http.StatusSeeOther)
+			http.Redirect(w, r, "/me?notice="+notice, http.StatusSeeOther)
 			return
 		}
 	}
+	data.Ignored = IgnoredPlayers(user.GetEmail())
 	data.Frontends = FrontendsByIdentity(user.GetEmail())
 	data.Head.Title = "Profile | CloudAdmin"
 	tmpl, err := parsePage("profile.tmpl")

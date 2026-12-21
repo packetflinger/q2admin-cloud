@@ -121,7 +121,7 @@ var (
 		"checkMark": checkMark,
 		"q2":        q2Plain, // game text, readable (see q2text.go)
 		"connected": connectionIndicator,
-		"online":    playersOnline,
+		"online":    slotsInUse, // status lists everyone, ignored players too
 		"now":       func() int64 { return time.Now().Unix() },
 		"ago":       util.TimeAgo,
 	}

@@ -20,10 +20,10 @@
 			<div class="q2a-panel-head">Account</div>
 			<div class="q2a-panel-body">
 				<form class="mb-4" method="post" action="/me">
-					{{if $.FormError}}<div class="alert alert-danger" role="alert">{{$.FormError}}</div>{{end}}
+					{{if and $.FormError (not ($.Form.Has "ignore"))}}<div class="alert alert-danger" role="alert">{{$.FormError}}</div>{{end}}
 					<label class="form-label" for="profile-name">Name</label>
 					<div class="input-group">
-						<input type="text" class="form-control" id="profile-name" name="name" maxlength="32" value="{{if $.FormError}}{{$.Form.Get "name"}}{{else}}{{.GetName}}{{end}}" placeholder="{{displayName .}}" aria-describedby="profile-name-help">
+						<input type="text" class="form-control" id="profile-name" name="name" maxlength="32" value="{{if and $.FormError (not ($.Form.Has "ignore"))}}{{$.Form.Get "name"}}{{else}}{{.GetName}}{{end}}" placeholder="{{displayName .}}" aria-describedby="profile-name-help">
 						<button class="btn btn-primary" type="submit">Save</button>
 					</div>
 					<div class="form-text" id="profile-name-help">What other people see, for example on console commands you send. Leave empty to show the start of your email address.</div>
@@ -55,6 +55,23 @@
 				{{else}}
 				<p class="mb-0 text-body-secondary">No SSH public key on file.</p>
 				{{end}}
+			</div>
+		</div>
+	</div>
+	<div class="col-12">
+		<div class="q2a-panel">
+			<div class="q2a-panel-head">Ignored players</div>
+			<div class="q2a-panel-body">
+				<form method="post" action="/me">
+					{{if and $.FormError ($.Form.Has "ignore")}}<div class="alert alert-danger" role="alert">{{$.FormError}}</div>{{end}}
+					<label class="visually-hidden" for="profile-ignore">Player names to ignore</label>
+					<textarea class="form-control q2a-mono mb-2" id="profile-ignore" name="ignore" rows="4" aria-describedby="profile-ignore-help">{{if and $.FormError ($.Form.Has "ignore")}}{{$.Form.Get "ignore"}}{{else}}{{range $.Ignored}}{{.}}
+{{end}}{{end}}</textarea>
+					<div class="d-flex flex-wrap align-items-start gap-2">
+						<div class="form-text flex-grow-1 mt-0" id="profile-ignore-help">Player names, one per line or separated by commas, that aren't counted as players on your servers: not in player counts, the player graphs, or the other stats. Use it for spectator bots. Capitals don't matter. They still show in the player list and the console.</div>
+						<button class="btn btn-primary" type="submit">Save</button>
+					</div>
+				</form>
 			</div>
 		</div>
 	</div>

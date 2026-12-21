@@ -87,9 +87,21 @@ func playDuration(secs int64) string {
 	return fmt.Sprintf("%dh %02dm", secs/3600, secs%3600/60)
 }
 
-// playersOnline counts fe's occupied player slots. PlayerCount isn't used
-// because it isn't reset when a frontend reconnects.
+// playersOnline counts the players on fe, leaving out names on its owner's
+// ignore list, such as spectator bots. Use slotsInUse to count everyone.
 func playersOnline(fe *frontend.Frontend) int {
+	n := 0
+	for _, p := range fe.Players {
+		if p.ConnectTime > 0 && !isIgnored(fe.Owner, p.Name) {
+			n++
+		}
+	}
+	return n
+}
+
+// slotsInUse counts fe's occupied player slots, ignored players included.
+// PlayerCount isn't used because it isn't reset when a frontend reconnects.
+func slotsInUse(fe *frontend.Frontend) int {
 	n := 0
 	for _, p := range fe.Players {
 		if p.ConnectTime > 0 {

@@ -46,6 +46,7 @@ var (
 		"dmflags":    dmflags,
 		"datetime":   util.TimeDateString,
 		"online":     playersOnline,
+		"slotsUsed":  slotsInUse,
 		"summarize":  summarize,
 		"versions":   softwareVersions,
 		"join":       strings.Join,
@@ -140,6 +141,7 @@ type PageResponse struct {
 	Rule          *pb.Rule   // the rule to view/edit
 	Rules         []*pb.Rule // a list of rules (srv level)
 	Player        *frontend.Player
+	Ignored       []string    // the signed-in user's player ignore list, for the profile page
 	UsualPing     PingHistory // Player's name's recent pings, for the player page
 	RecentPlayer  *RecentPlayerPage // one player's visits, for /recent-players
 	Signals       []SignalEvent     // the server page's latest signals
@@ -270,6 +272,7 @@ var notices = map[string]*Notice{
 	"blackholed":   {"success", "Blackhole command sent for the player's address."},
 	"rulesaved":    {"success", "Rule saved."},
 	"namesaved":    {"success", "Name saved."},
+	"ignoresaved":  {"success", "Ignore list saved."},
 	"ruledeleted":  {"success", "Rule deleted."},
 	"delegated":    {"success", "Access granted. The server now shows up in their server list."},
 	"undelegated":  {"success", "Access removed."},
