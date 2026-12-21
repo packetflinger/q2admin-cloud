@@ -80,7 +80,7 @@ func PlayerActionHandler(w http.ResponseWriter, r *http.Request) {
 			notice = "badinput"
 			break
 		}
-		SayPlayer(fe, p, PRINT_CHAT, msg)
+		SayPrivate(fe, p, msg)
 		notice = "sent"
 	case "kick":
 		KickPlayer(fe, p, msg)

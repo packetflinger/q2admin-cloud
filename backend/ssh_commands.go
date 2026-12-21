@@ -243,7 +243,7 @@ func (ss *sshSession) cmdSayPerson(c CmdArgs) {
 		ss.term.Printf("sayperson: %v\n", err)
 		return
 	}
-	SayPlayer(ss.active, p, PRINT_CHAT, strings.Join(c.argv[1:], " "))
+	SayPrivate(ss.active, p, strings.Join(c.argv[1:], " "))
 }
 
 func (ss *sshSession) cmdKick(c CmdArgs) {

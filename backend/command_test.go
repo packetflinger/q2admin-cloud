@@ -148,7 +148,9 @@ func TestConsoleSayPlayer(t *testing.T) {
 		ConsoleCommand(fe, tc.cmd, "joe")
 
 		want := &frontend.Frontend{}
-		SayPlayer(want, &fe.Players[1], PRINT_CHAT, tc.says) // sends nothing for ""
+		if tc.says != "" { // "" sends nothing
+			SayPlayer(want, &fe.Players[1], PRINT_CHAT, "(private msg) "+tc.says)
+		}
 		if !bytes.Equal(fe.MessageOut.Data, want.MessageOut.Data) {
 			t.Errorf("ConsoleCommand(%q) sent %q, want %q", tc.cmd, fe.MessageOut.Data, want.MessageOut.Data)
 		}

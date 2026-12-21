@@ -156,7 +156,7 @@ func KickPlayer(cl *frontend.Frontend, p *frontend.Player, msg string) {
 // engine's: they print text as chat to every player or just one, without the
 // "console: " that "say" puts in front. q2admin doesn't send those prints back,
 // so they are echoed to the watchers here too, sayplayer's as
-// "(<who> > <player>) <text>".
+// "(<who> > <player>) <text>". The player gets it through SayPrivate.
 //
 // who is the display name of the user who typed cmd, "" if nobody did.
 func ConsoleCommand(cl *frontend.Frontend, cmd, who string) {
@@ -198,7 +198,7 @@ func ConsoleCommand(cl *frontend.Frontend, cmd, who string) {
 			cl.ConsoleBroadcast(fmt.Sprintf("sayplayer: no player %d on this server", id))
 			return
 		}
-		SayPlayer(cl, p, PRINT_CHAT, text)
+		SayPrivate(cl, p, text)
 		echoChat(fmt.Sprintf("(%s > %s) %s", who, playerLink(cl, p, q2Text(p.Name, ColorGreen), 0), text))
 		return
 	}
@@ -242,6 +242,14 @@ func SayEveryone(cl *frontend.Frontend, level int, text string) {
 	(&cl.MessageOut).WriteByte(SCMDSayAll)
 	(&cl.MessageOut).WriteByte(level)
 	(&cl.MessageOut).WriteString(text)
+}
+
+// SayPrivate sends an admin's message to one player as chat, starting with
+// "(private msg) " so they can tell it wasn't said to everyone.
+func SayPrivate(cl *frontend.Frontend, p *frontend.Player, text string) {
+	if text != "" {
+		SayPlayer(cl, p, PRINT_CHAT, "(private msg) "+text)
+	}
 }
 
 // Send a message to a particular player. Newlines automatically added.
