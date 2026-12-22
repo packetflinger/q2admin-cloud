@@ -261,14 +261,9 @@ func ParseConnect(fe *frontend.Frontend) {
 	// logging a connect should be done concurrently to prevent blocking. Rules
 	// can depend on DNS names (*.isp.com) so we need to wait for a PTR before
 	// processing rules.
+	ip, row := p.IP, p.Database_ID
 	go func() {
-		ptr, err := net.LookupAddr(p.IP)
-		if err != nil && !strings.HasSuffix(err.Error(), "no such host") {
-			be.Logf(LogLevelNormal, "error looking up dns for %s[%s]: %v\n", p.Name, p.IP, err)
-		}
-		if len(ptr) > 0 {
-			p.Hostname = ptr[0] // just take the first address
-		}
+		resolveHostname(fe, p, ip, row)
 
 		line := func(name string) string { return playerLine("CONNECT:", p.ClientID, name, p.IP) }
 		fe.Log.Printf("%s", line(fmt.Sprintf("%-*q", quotedNameWidth, p.Name)))
@@ -404,7 +399,45 @@ func ParsePlayerlist(fe *frontend.Frontend) {
 	count := (&fe.Message).ReadByte()
 	fe.Log.Println("PLAYERLIST", count)
 	for i := 0; i < int(count); i++ {
-		_ = ParsePlayer(fe)
+		if p := ParsePlayer(fe); p != nil {
+			go resolveHostname(fe, p, p.IP, p.Database_ID)
+		}
+	}
+}
+
+// lookupAddr finds the names for an address (tests replace it).
+var lookupAddr = net.LookupAddr
+
+// resolveHostname looks up the PTR record for ip, the address of player p
+// on fe, and saves it as p's hostname, in memory and in their player table
+// row. p keeps their IP as the hostname if there is no PTR. The lookup can
+// take seconds, so call it on its own goroutine without fe locked; it locks
+// fe to set the hostname. row is p's Database_ID when the lookup started:
+// if it has changed, p's slot has a different player now and only the row
+// is updated.
+func resolveHostname(fe *frontend.Frontend, p *frontend.Player, ip string, row int64) {
+	if ip == "" {
+		return
+	}
+	names, err := lookupAddr(ip)
+	if err != nil && !strings.HasSuffix(err.Error(), "no such host") {
+		be.Logf(LogLevelNormal, "error looking up dns for %s: %v\n", ip, err)
+	}
+	if len(names) == 0 {
+		return
+	}
+	host := strings.TrimSuffix(names[0], ".") // just take the first name
+	fe.Mu.Lock()
+	if p.Database_ID == row {
+		p.Hostname = host
+	}
+	data := fe.Data
+	fe.Mu.Unlock()
+	if data == nil || row == 0 {
+		return
+	}
+	if _, err := data.Handle.Exec("UPDATE player SET hostname = ? WHERE id = ?", host, row); err != nil {
+		be.Logf(LogLevelNormal, "error saving hostname for %s: %v\n", ip, err)
 	}
 }
 

@@ -3,7 +3,9 @@ package backend
 import (
 	"fmt"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/packetflinger/libq2/message"
 	"github.com/packetflinger/q2admind/crypto"
@@ -86,5 +88,60 @@ func TestPlayerLineColumns(t *testing.T) {
 	}
 	if got := lines[1]; got != `CONNECT:            [10]  "m"               176.192.172.119` {
 		t.Errorf("line = %q", got)
+	}
+}
+
+// A player's hostname is their PTR record, saved to their player table row
+// too, for players joining and for the player list sent on reconnecting.
+func TestHostnameLookup(t *testing.T) {
+	saved := lookupAddr
+	var lookups atomic.Int32
+	t.Cleanup(func() { lookupAddr = saved })
+	lookupAddr = func(ip string) ([]string, error) {
+		defer lookups.Add(1)
+		if ip == "192.0.2.7" {
+			return []string{"host7.example.net."}, nil
+		}
+		return nil, fmt.Errorf("lookup %s: no such host", ip)
+	}
+	fe, _ := signalFrontend(t)
+	player := func(slot int, ip string) []byte {
+		var m message.Buffer
+		m.WriteByte(slot)
+		m.WriteShort(40) // ping
+		m.WriteString(`\name\p` + ip + `\ip\` + ip + `:27901`)
+		m.WriteString("q2pro")
+		return m.Data
+	}
+	parse(fe, []byte{CMDConnect}, player(0, "192.0.2.7"))
+	parse(fe, []byte{CMDPlayerList, 2}, player(1, "192.0.2.7"), player(2, "192.0.2.8"))
+
+	hostname := func(slot int) (mem, row string) {
+		fe.Mu.Lock()
+		p := fe.Players[slot]
+		fe.Mu.Unlock()
+		fe.Data.Handle.QueryRow("SELECT hostname FROM player WHERE id = ?", p.Database_ID).Scan(&row)
+		return p.Hostname, row
+	}
+	for deadline := time.Now().Add(5 * time.Second); lookups.Load() < 3; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%d of 3 lookups done", lookups.Load())
+		}
+	}
+	for _, slot := range []int{0, 1} {
+		deadline := time.Now().Add(5 * time.Second)
+		for {
+			mem, row := hostname(slot)
+			if mem == "host7.example.net" && row == "host7.example.net" {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("slot %d: hostname %q, in its row %q; want host7.example.net", slot, mem, row)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
+	if mem, row := hostname(2); mem != "192.0.2.8" || row != "192.0.2.8" { // no PTR: keeps the IP
+		t.Errorf("without a PTR: hostname %q, in its row %q", mem, row)
 	}
 }
