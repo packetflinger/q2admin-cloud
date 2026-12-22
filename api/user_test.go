@@ -1,54 +1,38 @@
 package api
 
 import (
+	"path/filepath"
 	"testing"
+
+	"google.golang.org/protobuf/proto"
 
 	pb "github.com/packetflinger/q2admind/proto"
 )
 
-func TestUserRead(t *testing.T) {
-	users, err := ReadUsersFromDisk("users-test.json")
+// Users written to disk read back the same.
+func TestUserRoundTrip(t *testing.T) {
+	users := []*pb.User{
+		{Name: "user1", Email: "user1@example.net"},
+		{Name: "user2", Email: "user2@example.net"},
+		{Name: "user3", Email: "user3@example.net"},
+	}
+	file := filepath.Join(t.TempDir(), "users.pb")
+	if err := WriteUsers(users, file); err != nil {
+		t.Fatal(err)
+	}
+	got, err := ReadUsersFromDisk(file)
 	if err != nil {
-		t.Error(err)
+		t.Fatal(err)
 	}
-
-	if len(users) == 0 {
-		t.Log(users)
-		t.Error("No users found")
+	if len(got) != len(users) {
+		t.Fatalf("read %d users, want %d", len(got), len(users))
 	}
-}
-
-func TestWriteUser(t *testing.T) {
-	tests := []struct {
-		name    string
-		users   []*pb.User
-		outfile string
-	}{
-		{
-			name: "test1",
-			users: []*pb.User{
-				{
-					Name:  "user1",
-					Email: "user1@example.net",
-				},
-				{
-					Name:  "user2",
-					Email: "user2@example.net",
-				},
-				{
-					Name:  "user3",
-					Email: "user3@example.net",
-				},
-			},
-			outfile: "../testdata/write-user-out.pb",
-		},
+	for i := range users {
+		if !proto.Equal(got[i], users[i]) {
+			t.Errorf("user %d read back as %v, want %v", i, got[i], users[i])
+		}
 	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			err := WriteUsers(tc.users, tc.outfile)
-			if err != nil {
-				t.Error(err)
-			}
-		})
+	if _, err := ReadUsersFromDisk(filepath.Join(t.TempDir(), "missing.pb")); err == nil {
+		t.Error("reading a missing file gave no error")
 	}
 }

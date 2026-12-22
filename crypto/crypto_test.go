@@ -27,27 +27,22 @@ func TestRandomBytes(t *testing.T) {
 }
 
 func TestLoadPrivateKey(t *testing.T) {
-	tests := []struct {
-		desc       string
-		privatekey string
-	}{
-		{
-			desc:       "test1",
-			privatekey: ";kljasflkjafojwefoijwfjkslfsdf",
-		},
+	private, _, err := GenerateKeyPair(2048)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key, err := LoadPrivateKey(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := key.Validate(); err != nil {
+		t.Error(err)
 	}
 
-	for _, tc := range tests {
-		t.Run(tc.desc, func(t *testing.T) {
-			privkey, err := LoadPrivateKey([]byte(tc.privatekey))
-			if err != nil {
-				t.Error(err)
-			}
-			err = privkey.Validate()
-			if err != nil {
-				t.Error(err)
-			}
-		})
+	for _, bad := range []string{";kljasflkjafojwefoijwfjkslfsdf", "-----BEGIN PRIVATE KEY-----\nbm90IGEga2V5\n-----END PRIVATE KEY-----\n"} {
+		if key, err := LoadPrivateKey([]byte(bad)); err == nil || key != nil {
+			t.Errorf("LoadPrivateKey(%q) = %v, %v; want an error", bad, key, err)
+		}
 	}
 }
 
